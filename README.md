@@ -19,6 +19,7 @@ cd my-app
 ## Prerequisites
 
 - [Bun](https://bun.sh/) 1.4.2 or a compatible release
+- [Node.js](https://nodejs.org/) 24.15 or newer in the 24.x line for lint and tests (see [`.nvmrc`](.nvmrc))
 - [Docker](https://docs.docker.com/get-docker/) with Docker Compose
 
 ## Quick start
