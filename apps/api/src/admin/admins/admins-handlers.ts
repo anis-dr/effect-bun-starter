@@ -9,13 +9,9 @@ import {
 import { Effect, Option } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-/** Logs a database failure and answers 503. */
-const unavailable = Effect.fn("AdminAdmins.unavailable")(function* (
-  cause: unknown
-) {
-  yield* Effect.logError("Admin dependency failed", cause);
-  return yield* new AdminUnavailable({ message: "Admin unavailable" });
-});
+import { unavailable } from "../../dependency-failure.js";
+
+const failure = () => new AdminUnavailable({ message: "Admin unavailable" });
 
 const adminFields = { email: user.email, name: user.name, userId: user.id };
 
@@ -33,7 +29,7 @@ export const adminAdminsLayer = HttpApiBuilder.group(
             .from(admins)
             .innerJoin(user, eq(user.id, admins.userId))
             .orderBy(admins.appointedAt, admins.userId)
-            .pipe(Effect.catch(unavailable));
+            .pipe(Effect.catch(unavailable("AdminAdmins.list", failure)));
         }).pipe(Effect.withSpan("AdminAdmins.list"))
       )
       .handle("appoint", ({ payload }) =>
@@ -44,7 +40,9 @@ export const adminAdminsLayer = HttpApiBuilder.group(
             .select({ ...adminFields, emailVerified: user.emailVerified })
             .from(user)
             .where(eq(user.email, payload.email.toLowerCase()))
-            .pipe(Effect.catch(unavailable));
+            .pipe(
+              Effect.catch(unavailable("AdminAdmins.findAccount", failure))
+            );
           const found = yield* Option.fromUndefinedOr(account).pipe(
             Effect.fromOption(
               () =>
@@ -60,7 +58,7 @@ export const adminAdminsLayer = HttpApiBuilder.group(
             .insert(admins)
             .values({ userId: found.userId })
             .onConflictDoNothing()
-            .pipe(Effect.catch(unavailable));
+            .pipe(Effect.catch(unavailable("AdminAdmins.appoint", failure)));
           return { email: found.email, name: found.name, userId: found.userId };
         }).pipe(Effect.withSpan("AdminAdmins.appoint"))
       )
@@ -71,7 +69,7 @@ export const adminAdminsLayer = HttpApiBuilder.group(
           yield* db
             .delete(admins)
             .where(eq(admins.userId, params.userId))
-            .pipe(Effect.catch(unavailable));
+            .pipe(Effect.catch(unavailable("AdminAdmins.remove", failure)));
         }).pipe(Effect.withSpan("AdminAdmins.remove"))
       )
 );

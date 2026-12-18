@@ -1,3 +1,4 @@
+import { telemetryUrl } from "@effect-bun-starter/domain/telemetry";
 import {
   context,
   propagation,
@@ -8,9 +9,6 @@ import {
 import type { Span } from "@opentelemetry/api";
 import { logs, SeverityNumber } from "@opentelemetry/api-logs";
 import {
-  ATTR_EXCEPTION_MESSAGE,
-  ATTR_EXCEPTION_STACKTRACE,
-  ATTR_EXCEPTION_TYPE,
   ATTR_HTTP_REQUEST_METHOD,
   ATTR_HTTP_RESPONSE_STATUS_CODE,
   ATTR_HTTP_ROUTE,
@@ -18,7 +16,7 @@ import {
   ATTR_URL_PATH,
 } from "@opentelemetry/semantic-conventions";
 import { createMiddleware } from "@tanstack/react-start";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option } from "effect";
 
 import "./instrumentation.server";
 
@@ -54,6 +52,7 @@ export const handleTracingRequest: RequestHandler = function ({
     return next();
   }
 
+  const safePath = telemetryUrl(url.pathname);
   const route = Option.liftPredicate(
     pathname,
     () => handlerType === "router" && pathname === "/"
@@ -94,48 +93,18 @@ export const handleTracingRequest: RequestHandler = function ({
           span.end();
         })
       ),
-      Effect.tapDefect((defect) =>
+      Effect.tapDefect(() =>
         Effect.sync(() => {
-          const exception = Option.liftPredicate(
-            defect,
-            Schema.is(Schema.ErrorInstance())
-          );
-          const message = Option.match(exception, {
-            onNone: () => String(defect),
-            onSome: (error) => error.message,
+          span.setStatus({ code: SpanStatusCode.ERROR });
+          logger.emit({
+            attributes: {
+              [ATTR_HTTP_REQUEST_METHOD]: request.method,
+              [ATTR_URL_PATH]: safePath,
+            },
+            body: "web.request.failed",
+            severityNumber: SeverityNumber.ERROR,
+            severityText: "ERROR",
           });
-          const type = Option.match(exception, {
-            onNone: () => "UnknownError",
-            onSome: (error) => error.name,
-          });
-          const attributes = {
-            [ATTR_EXCEPTION_MESSAGE]: message,
-            [ATTR_EXCEPTION_TYPE]: type,
-            [ATTR_HTTP_REQUEST_METHOD]: request.method,
-            [ATTR_URL_PATH]: pathname,
-          };
-          span.setStatus({ code: SpanStatusCode.ERROR, message });
-          const stack = Option.flatMap(exception, (error) =>
-            Option.fromUndefinedOr(error.stack)
-          );
-          if (Option.isSome(stack)) {
-            logger.emit({
-              attributes: {
-                ...attributes,
-                [ATTR_EXCEPTION_STACKTRACE]: stack.value,
-              },
-              body: "web.request.failed",
-              severityNumber: SeverityNumber.ERROR,
-              severityText: "ERROR",
-            });
-          } else {
-            logger.emit({
-              attributes,
-              body: "web.request.failed",
-              severityNumber: SeverityNumber.ERROR,
-              severityText: "ERROR",
-            });
-          }
           span.end();
         })
       )
@@ -149,7 +118,7 @@ export const handleTracingRequest: RequestHandler = function ({
       attributes: {
         [ATTR_HTTP_REQUEST_METHOD]: request.method,
         [ATTR_SERVER_ADDRESS]: url.hostname,
-        [ATTR_URL_PATH]: pathname,
+        [ATTR_URL_PATH]: safePath,
         "tanstack.start.handler.type": handlerType,
       },
       kind: SpanKind.SERVER,

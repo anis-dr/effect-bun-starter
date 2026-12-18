@@ -1,3 +1,4 @@
+import { SafeSpanProcessor } from "@effect-bun-starter/domain/telemetry";
 import { getNodeAutoInstrumentations } from "@opentelemetry/auto-instrumentations-node";
 import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
@@ -67,9 +68,9 @@ if (Option.isNone(globalThis.__effectBunStarterWebOtelSdk)) {
       [ATTR_SERVICE_NAMESPACE]: "effect-bun-starter",
       [ATTR_SERVICE_VERSION]: serviceVersion,
     }),
-    traceExporter: new OTLPTraceExporter({
-      url: otlpTraceUrl,
-    }),
+    spanProcessors: [
+      new SafeSpanProcessor(new OTLPTraceExporter({ url: otlpTraceUrl })),
+    ],
   });
 
   globalThis.__effectBunStarterWebOtelSdk = Option.some(sdk);

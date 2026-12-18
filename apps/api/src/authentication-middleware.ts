@@ -12,15 +12,12 @@ import {
 import { Config, Effect, Layer, Option } from "effect";
 import { HttpServerRequest } from "effect/http";
 
-/** Logs a session or database failure and answers 503. */
-const unavailable = Effect.fn("Authentication.unavailable")(function* (
-  cause: unknown
-) {
-  yield* Effect.logError("Authentication dependency failed", cause);
-  return yield* new AuthenticationUnavailable({
+import { unavailable } from "./dependency-failure.js";
+
+const failure = () =>
+  new AuthenticationUnavailable({
     message: "Authentication unavailable",
   });
-});
 
 const unauthorized = () =>
   new Unauthorized({ message: "Authentication required" });
@@ -58,17 +55,17 @@ export const authenticationLayer = Layer.effect(
       Effect.gen(function* authenticate() {
         const request = yield* HttpServerRequest.HttpServerRequest;
         const webRequest = yield* HttpServerRequest.toWeb(request).pipe(
-          Effect.catch(unavailable)
+          Effect.catch(unavailable("Authentication.toWeb", failure))
         );
         const session = yield* auth
           .userId(webRequest.headers)
-          .pipe(Effect.catch(unavailable));
+          .pipe(Effect.catch(unavailable("Authentication.session", failure)));
         const userId = yield* session.pipe(Effect.fromOption(unauthorized));
         const [account] = yield* db
           .select({ role: roleOf(superadminEmail) })
           .from(user)
           .where(eq(user.id, userId))
-          .pipe(Effect.catch(unavailable));
+          .pipe(Effect.catch(unavailable("Authentication.role", failure)));
         const { role } = yield* Option.fromUndefinedOr(account).pipe(
           Effect.fromOption(unauthorized)
         );

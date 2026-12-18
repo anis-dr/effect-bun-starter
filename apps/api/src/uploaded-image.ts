@@ -70,15 +70,21 @@ export const storeImage = Effect.fn("Image.store")(function* <A, E, R>(
     ).pipe(
       Effect.andThen(link({ file, largestKey })),
       Effect.onError(() =>
-        Effect.forEach(
-          stored,
-          (each) => Effect.ignore(storage.remove(each.key)),
-          {
-            discard: true,
-          }
-        )
+        Effect.forEach(stored, (each) => removeFile(storage, each.key), {
+          discard: true,
+        })
       )
     )
+  );
+});
+
+const removeFile = Effect.fn("Image.removeFile")(function* (
+  storage: FileStorage["Service"],
+  key: string
+) {
+  yield* storage.remove(key).pipe(
+    Effect.catch(() => Effect.logWarning("Image file not removed")),
+    Effect.annotateLogs({ operation: "FileStorage.remove" })
   );
 });
 
@@ -95,14 +101,7 @@ export const removeImageBytes = Effect.fn("Image.removeBytes")(
         image.key,
         ...image.variantWidths.map((width) => variantKey(image.key, width)),
       ],
-      (key) =>
-        storage
-          .remove(key)
-          .pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("Image file not removed", error)
-            )
-          ),
+      (key) => removeFile(storage, key),
       { discard: true }
     );
   }

@@ -143,6 +143,7 @@
     "packages/domain": {
       "name": "@effect-bun-starter/domain",
       "dependencies": {
+        "@opentelemetry/sdk-trace-base": "^2.11.0",
         "effect": "catalog:",
         "permix": "4.4.1",
       },

@@ -9,6 +9,8 @@ import { Api, StoresUnavailable } from "@effect-bun-starter/domain";
 import { Effect, Option } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
+import { unavailable } from "../../dependency-failure.js";
+
 export const storesLayer = HttpApiBuilder.group(Api, "stores", (handlers) =>
   handlers.handle("list", ({ query }) =>
     Effect.gen(function* listStores() {
@@ -35,8 +37,11 @@ export const storesLayer = HttpApiBuilder.group(Api, "stores", (handlers) =>
           asc(stores.name)
         )
         .pipe(
-          Effect.mapError(
-            () => new StoresUnavailable({ message: "Stores unavailable" })
+          Effect.catch(
+            unavailable(
+              "Stores.list",
+              () => new StoresUnavailable({ message: "Stores unavailable" })
+            )
           )
         );
     }).pipe(

@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./telemetry": "./src/telemetry.ts"
   },
   "scripts": {
     "build": "tsc --build",
@@ -11,6 +12,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json"
   },
   "dependencies": {
+    "@opentelemetry/sdk-trace-base": "^2.11.0",
     "effect": "catalog:",
     "permix": "4.4.1"
   },
