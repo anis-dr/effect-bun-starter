@@ -2,7 +2,7 @@ import { Role } from "@effect-bun-starter/domain";
 import { redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { Effect, Option, Schema } from "effect";
-import { FetchHttpClient, HttpClient } from "effect/unstable/http";
+import { FetchHttpClient, HttpClient } from "effect/http";
 
 import type { Locale } from "../i18n";
 import { apiBaseUrl } from "./api-client";

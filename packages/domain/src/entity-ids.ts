@@ -36,13 +36,16 @@ const decodeSuffix = (suffix: string) => {
  * wire (ADR 0013). The first suffix char is at most `7`, otherwise the value
  * overflows 128 bits.
  */
-const TypeId = <B extends string>(prefix: string, brand: B) =>
+const TypeId = <B extends string>(
+  prefix: string,
+  brand: Parameters<typeof Schema.brand<B>>[0]
+) =>
   Schema.String.check(
     Schema.isPattern(new RegExp(`^${prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$`), {
       expected: `a ${prefix}_ TypeID`,
     })
   ).pipe(
-    Schema.decodeTo(Schema.brand(brand)(Uuid), {
+    Schema.decodeTo(Schema.brand<B>(brand)(Uuid), {
       decode: SchemaGetter.transform((id) =>
         decodeSuffix(id.slice(prefix.length + 1))
       ),

@@ -1,6 +1,6 @@
 import { Api } from "@effect-bun-starter/domain";
 import { Effect } from "effect";
-import { HttpApiBuilder } from "effect/unstable/httpapi";
+import { HttpApiBuilder } from "effect/http-api";
 
 export const systemLayer = HttpApiBuilder.group(Api, "system", (handlers) =>
   handlers

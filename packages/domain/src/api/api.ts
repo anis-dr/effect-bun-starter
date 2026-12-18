@@ -1,4 +1,4 @@
-import { HttpApi } from "effect/unstable/httpapi";
+import { HttpApi } from "effect/http-api";
 
 import * as AccountAvatarContract from "./account-avatar-contract.js";
 import * as AdminAdminsContract from "./admin-admins-contract.js";

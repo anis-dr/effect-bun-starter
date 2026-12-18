@@ -11,7 +11,7 @@ import type { AdminResponse } from "@effect-bun-starter/domain";
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useForm } from "@tanstack/react-form";
 import { Cause, Effect, Exit, Match, Option, Schema } from "effect";
-import { AsyncResult, Atom } from "effect/unstable/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { type ReactNode, useMemo, useRef } from "react";
 
 import { focusedMessage, focusOnMount } from "#components/split-screen";

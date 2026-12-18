@@ -1,7 +1,7 @@
 import { Auth, authRoutesLayer } from "@effect-bun-starter/auth";
 import { Api } from "@effect-bun-starter/domain";
 import { Layer } from "effect";
-import { HttpApiBuilder } from "effect/unstable/httpapi";
+import { HttpApiBuilder } from "effect/http-api";
 
 import { accountAvatarLayer } from "./account/avatar/avatar-handlers.js";
 import { adminAdminsLayer } from "./admin/admins/admins-handlers.js";

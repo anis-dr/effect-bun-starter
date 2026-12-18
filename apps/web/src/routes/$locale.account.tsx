@@ -6,7 +6,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { useAtom } from "@effect/atom-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Effect, Option } from "effect";
-import { AsyncResult, Atom } from "effect/unstable/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 
 import { AvatarPicker } from "#components/avatar-picker";
 import { PendingPage, SiteShell } from "#components/site-shell";

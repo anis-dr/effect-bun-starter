@@ -1,7 +1,7 @@
 import { PgClient } from "@effect/sql-pg";
 import * as PgDrizzle from "drizzle-orm/effect-postgres";
 import { Cause, Config, Context, Effect, Layer, Option } from "effect";
-import { SqlError } from "effect/unstable/sql";
+import { SqlError } from "effect/sql";
 
 export type DatabaseClient = PgDrizzle.EffectPgDatabase & {
   readonly $client: PgClient.PgClient;

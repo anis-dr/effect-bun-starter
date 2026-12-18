@@ -10,7 +10,7 @@ import { ImageTooLarge, maxImageBytes } from "@effect-bun-starter/domain";
 import { useAtom, useAtomSubscribe } from "@effect/atom-react";
 import { useRouter } from "@tanstack/react-router";
 import { Cause, Effect, Match, Option } from "effect";
-import { AsyncResult, Atom } from "effect/unstable/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { useRef } from "react";
 
 import { ApiClient } from "#lib/api-client";

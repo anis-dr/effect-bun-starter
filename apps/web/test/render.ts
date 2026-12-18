@@ -8,9 +8,9 @@ import {
 } from "@tanstack/react-router";
 import { cleanup, render } from "@testing-library/react";
 import { Effect, Function, Layer, Option, Record as Rec } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/unstable/http";
-import { HttpApiClient } from "effect/unstable/httpapi";
-import { Atom, Reactivity } from "effect/unstable/reactivity";
+import { HttpClient, HttpClientResponse } from "effect/http";
+import { HttpApiClient } from "effect/http-api";
+import { Atom, Reactivity } from "effect/reactivity";
 import { createElement, type ReactElement } from "react";
 import { vi } from "vitest";
 

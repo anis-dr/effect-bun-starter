@@ -1,7 +1,8 @@
-import { user } from "@effect-bun-starter/database";
 import { sql } from "drizzle-orm";
 import { relations } from "drizzle-orm/_relations";
 import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+
+import { user } from "./index.js";
 
 export { user };
 

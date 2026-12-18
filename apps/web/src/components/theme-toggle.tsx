@@ -4,7 +4,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { StyleXStyles } from "@stylexjs/stylex";
 import { useLoaderData } from "@tanstack/react-router";
 import { Boolean, Effect, Option } from "effect";
-import { Atom } from "effect/unstable/reactivity";
+import { Atom } from "effect/reactivity";
 import { Moon, Sun } from "lucide-react";
 
 import {

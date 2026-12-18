@@ -12,7 +12,8 @@ import {
   Schedule,
   Schema,
 } from "effect";
-import { HttpRouter } from "effect/unstable/http";
+import { SecureRandom } from "effect/crypto";
+import { HttpRouter } from "effect/http";
 
 import { appLayer } from "../src/api.js";
 import { FileStorage } from "../src/file-storage.js";
@@ -67,6 +68,7 @@ const testAppLayer = appLayer.pipe(
   Layer.provideMerge(fileStorageTestLayer),
   Layer.provideMerge(ImageProcessor.layerBun),
   Layer.provideMerge(Database.layer),
+  Layer.provideMerge(SecureRandom.layerWebCrypto),
   Layer.provide(recordingMailerLayer),
   Layer.provideMerge(BunHttpServer.layerHttpServices),
   Layer.provide(

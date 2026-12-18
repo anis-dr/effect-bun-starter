@@ -1,6 +1,6 @@
 import { createAuthClient } from "better-auth/react";
 import { Cause, Effect, Option, Schema } from "effect";
-import { Atom } from "effect/unstable/reactivity";
+import { Atom } from "effect/reactivity";
 
 import type { Copy } from "../i18n";
 import { apiBaseUrl } from "./api-client";

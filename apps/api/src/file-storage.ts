@@ -7,7 +7,7 @@ import {
   Path,
   Schema,
 } from "effect";
-import { HttpStaticServer } from "effect/unstable/http";
+import { HttpStaticServer } from "effect/http";
 
 export class FileStorageError extends Schema.TaggedError<FileStorageError>()(
   "FileStorageError",

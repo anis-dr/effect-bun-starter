@@ -14,7 +14,7 @@ import { useAtom } from "@effect/atom-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { Array as Arr, Effect, Match, Option, Schema } from "effect";
-import { Atom } from "effect/unstable/reactivity";
+import { Atom } from "effect/reactivity";
 import { Search } from "lucide-react";
 
 import { SiteShell } from "#components/site-shell";

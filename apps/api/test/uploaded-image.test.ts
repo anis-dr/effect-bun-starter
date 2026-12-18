@@ -1,7 +1,7 @@
 import { Database } from "@effect-bun-starter/database";
-import { BunServices } from "@effect/platform-bun";
 import { assert, layer } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Layer } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import { FileStorage } from "../src/file-storage.js";
 import { ImageProcessor } from "../src/image-processor.js";
@@ -35,7 +35,11 @@ const memoryStorage = Effect.fn("UploadedImageTest.memoryStorage")(function* (
 });
 
 layer(
-  Layer.mergeAll(Database.layer, ImageProcessor.layerBun, BunServices.layer)
+  Layer.mergeAll(
+    Database.layer,
+    ImageProcessor.layerBun,
+    SecureRandom.layerWebCrypto
+  )
 )((it) => {
   it.effect("removes every stored file when storing is interrupted", () =>
     Effect.gen(function* () {

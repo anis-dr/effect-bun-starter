@@ -3,7 +3,8 @@ import {
   files,
   type WithSubqueryWithSelection,
 } from "@effect-bun-starter/database";
-import { Array, Crypto, Effect, Option } from "effect";
+import { Array, Effect, Option } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import { FileStorage } from "./file-storage.js";
 import { ImageProcessor } from "./image-processor.js";
@@ -38,7 +39,7 @@ export const storeImage = Effect.fn("Image.store")(function* <A, E, R>(
   const storage = yield* FileStorage;
   const imageProcessor = yield* ImageProcessor;
   const { copies, original } = yield* imageProcessor.process(bytes, widths);
-  const id = yield* (yield* Crypto.Crypto).randomUUIDv4;
+  const id = yield* (yield* SecureRandom.SecureRandom).uuidV4();
   const key = `${id}.webp`;
   const copyFiles = copies.map((copy) => ({
     bytes: copy.bytes,

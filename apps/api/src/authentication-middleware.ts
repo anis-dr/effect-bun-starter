@@ -10,7 +10,7 @@ import {
   Unauthorized,
 } from "@effect-bun-starter/domain";
 import { Config, Effect, Layer, Option } from "effect";
-import { HttpServerRequest } from "effect/unstable/http";
+import { HttpServerRequest } from "effect/http";
 
 /** Logs a session or database failure and answers 503. */
 const unavailable = Effect.fn("Authentication.unavailable")(function* (
