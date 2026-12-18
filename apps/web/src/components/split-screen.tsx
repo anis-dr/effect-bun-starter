@@ -12,7 +12,8 @@ import * as stylex from "@stylexjs/stylex";
 import { Option } from "effect";
 import type { ReactNode, RefCallback } from "react";
 
-import { type Locale, messages } from "../i18n";
+import { type Locale, m } from "#lib/i18n";
+
 import { LanguageMenu } from "./language-menu";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -90,7 +91,7 @@ export const SplitScreen = ({
         <StackItem size="fill">
           <Link hasUnderline={false} href={`/${locale}`}>
             <Text type="label" weight="semibold">
-              {messages[locale].appName}
+              {m.appName({}, { locale })}
             </Text>
           </Link>
         </StackItem>
@@ -106,6 +107,6 @@ export const SplitScreen = ({
         {children}
       </VStack>
     </VStack>
-    <div aria-hidden {...stylex.props(splitStyles.panel)} />
+    <VStack aria-hidden xstyle={splitStyles.panel} />
   </main>
 );

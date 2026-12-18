@@ -1,7 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Cause } from "effect";
 
-import { messages } from "../src/i18n.js";
 import { authFailure, authFailureMessage } from "../src/lib/auth-client.js";
 
 // Better Fetch's rejection when the API refuses, or anything else thrown.
@@ -12,11 +11,7 @@ interface Refusal {
 
 // What the page says for it.
 const shown = (rejection: Refusal | string) =>
-  authFailureMessage(
-    messages.fr,
-    Cause.fail(authFailure(rejection)),
-    "fallback"
-  );
+  authFailureMessage("fr", Cause.fail(authFailure(rejection)), "fallback");
 
 it("explains known refusals in the page's language", () => {
   assert.strictEqual(

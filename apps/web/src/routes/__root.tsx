@@ -19,20 +19,15 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { Array as Arr, Boolean, Option } from "effect";
 import type { ReactNode } from "react";
 
+import { getThemeMode } from "#/server/theme";
 import { RouterLink } from "#components/router-link";
 import { NotFoundPage } from "#components/site-shell";
 import { chosenThemeAtom } from "#components/theme-toggle";
+import { defaultLocale, isLocale, type Locale, locales, m } from "#lib/i18n";
 import { siteOrigin } from "#lib/site-path";
-import { getThemeMode, pinnedScheme } from "#lib/theme-mode";
+import { pinnedScheme } from "#lib/theme-mode";
 
-import { astryxMessages } from "../astryx-messages";
-import {
-  defaultLocale,
-  isLocale,
-  type Locale,
-  locales,
-  messages,
-} from "../i18n";
+import { astryxMessages } from "../app/astryx-messages";
 
 import appCss from "../styles.css?url";
 
@@ -132,7 +127,6 @@ export const Route = createRootRoute({
       localeOf(match.pathname)
     );
     const locale = Option.getOrElse(pathLocale, () => defaultLocale);
-    const copy = messages[locale];
     const isMissing = matches.some(
       (match) => match.status === "notFound" || match._notFound === true
     );
@@ -169,11 +163,12 @@ export const Route = createRootRoute({
         { content: "light dark", name: "color-scheme" },
         {
           title: Boolean.match(isMissing, {
-            onFalse: () => copy.appName,
-            onTrue: () => `${copy.notFoundTitle} · ${copy.appName}`,
+            onFalse: () => m.appName({}, { locale }),
+            onTrue: () =>
+              `${m.notFoundTitle({}, { locale })} · ${m.appName({}, { locale })}`,
           }),
         },
-        { content: copy.siteDescription, name: "description" },
+        { content: m.siteDescription({}, { locale }), name: "description" },
         ...Boolean.match(isPrivate, {
           onFalse: () => [],
           onTrue: () => [{ content: "noindex", name: "robots" }],

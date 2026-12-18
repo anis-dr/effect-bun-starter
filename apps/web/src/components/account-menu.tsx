@@ -12,9 +12,9 @@ import { LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { useRef } from "react";
 
 import { signOutAtom } from "#lib/auth-client";
+import { type Locale, m } from "#lib/i18n";
 import type { Session, SignedIn } from "#lib/session-state";
 
-import { type Locale, messages } from "../i18n";
 import { focusOnMount } from "./split-screen";
 
 const userIcon = <UserRound aria-hidden size="1em" />;
@@ -38,7 +38,6 @@ const accountIcon = (user: SignedIn["user"]) =>
  * already right.
  */
 export const AccountMenu = ({ locale }: { readonly locale: Locale }) => {
-  const copy = messages[locale];
   const router = useRouter();
   const signOut = useAtomSet(signOutAtom);
   // The trigger that had focus leaves with the signed-in state; the sign-in
@@ -91,14 +90,14 @@ export const AccountMenu = ({ locale }: { readonly locale: Locale }) => {
       >
         <DropdownMenuItem
           icon={UserRound}
-          label={copy.account}
+          label={m.account({}, { locale })}
           onClick={() => void router.navigate({ href: `/${locale}/account` })}
         />
         {Option.getOrNull(
           Option.liftPredicate(
             <DropdownMenuItem
               icon={ShieldCheck}
-              label={copy.admin}
+              label={m.admin({}, { locale })}
               onClick={() => void router.navigate({ href: `/${locale}/admin` })}
             />,
             () => role !== "member"
@@ -106,7 +105,7 @@ export const AccountMenu = ({ locale }: { readonly locale: Locale }) => {
         )}
         <DropdownMenuItem
           icon={LogOut}
-          label={copy.signOut}
+          label={m.signOut({}, { locale })}
           onClick={() => signOut()}
         />
       </DropdownMenu>
@@ -116,7 +115,7 @@ export const AccountMenu = ({ locale }: { readonly locale: Locale }) => {
         href={`/${locale}/sign-in`}
         icon={userIcon}
         isIconOnly
-        label={copy.signIn}
+        label={m.signIn({}, { locale })}
         ref={(element) => {
           if (isSigningOut.current) {
             isSigningOut.current = false;

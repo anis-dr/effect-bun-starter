@@ -36,6 +36,7 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      - run: bun run --cwd apps/web i18n:check
       - run: cp .env.example .env
       - run: bun run --cwd packages/database auth:generate:check
       - run: bun run --cwd packages/database db:check

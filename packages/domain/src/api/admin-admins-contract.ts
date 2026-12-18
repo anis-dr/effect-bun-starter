@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
+import { AccountEmail } from "../form-fields.js";
 import { Authentication } from "./authentication.js";
 import { Forbidden } from "./errors.js";
 
@@ -29,11 +30,7 @@ export const AdminResponse = Schema.Struct({
 });
 
 export const AppointAdminRequest = Schema.Struct({
-  email: Schema.Trim.check(
-    Schema.isNonEmpty(),
-    Schema.isMaxLength(320),
-    Schema.isPattern(/^[^\s@]+@[^\s@]+$/u)
-  ),
+  email: AccountEmail,
 });
 
 const ForbiddenResponse = HttpApiSchema.status(403)(Forbidden);

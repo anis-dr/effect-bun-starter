@@ -12,7 +12,7 @@ import {
   localeCookieName,
   locales,
   negotiateLocale,
-} from "../i18n";
+} from "#lib/i18n";
 
 /** Stores `locale` in the preference cookie and returns it. Not HttpOnly:
  * it holds no secret. `getRequestProtocol` honours `X-Forwarded-Proto`. */

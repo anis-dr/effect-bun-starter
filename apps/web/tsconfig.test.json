@@ -4,6 +4,7 @@
     "src/**/*.ts",
     "src/**/*.tsx",
     "test/**/*.ts",
+    "project.inlang/paraglide.config.ts",
     "vite.config.ts",
     "vitest.config.ts"
   ]

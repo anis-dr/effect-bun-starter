@@ -2,8 +2,8 @@ import { assert, it } from "@effect/vitest";
 import { isRedirect } from "@tanstack/react-router";
 import { Effect, Option } from "effect";
 
+import { getRouter } from "../src/app/router.js";
 import { type Session, signedInOrSignIn } from "../src/lib/session-state.js";
-import { getRouter } from "../src/router.js";
 
 const member: Session = {
   role: "member",

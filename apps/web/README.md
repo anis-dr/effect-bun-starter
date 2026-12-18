@@ -1,195 +1,39 @@
-Welcome to your new TanStack Start app!
+# Web application
 
-# Getting Started
-
-To run this application:
+Run these commands from the repository root after `bun install --frozen-lockfile`. See the [project setup](../../README.md) for the API and database.
 
 ```bash
-bun install
-bun --bun run dev
+bun run --cwd apps/web dev
+bun run --cwd apps/web i18n:check
+bun run --cwd apps/web test
+bun run --cwd apps/web build
 ```
 
-# Building For Production
+The production build runs on Node with `node apps/web/.output/server/index.mjs`.
 
-To build this application for production:
+## Where to make changes
 
-```bash
-bun --bun run build
-```
+| Directory | Responsibility |
+| --- | --- |
+| `src/app` | Client hydration, router, generated route tree, Start middleware and Astryx translations |
+| `src/routes` | File routes, search parameters, loaders, redirects, page metadata and the root document |
+| `src/features` | Store, account, admin and authentication screens and their feature-specific code |
+| `src/components` | Shared Astryx controls and page layouts |
+| `src/lib` | Shared form behavior, locale helpers, site paths, session types and browser API client |
+| `src/server` | Server functions, request cookies, session lookup and the server API client |
 
-## Testing
+Public pages load their data on the server. The store search uses a GET form before hydration and the router afterwards. The account and admin routes render in the browser and use `signedInOrSignIn` before loading private data. See [ADR 0016](../../docs/adr/0016-render-by-audience.md).
 
-This project uses [Vitest](https://vitest.dev/) for testing. You can run the tests with:
+Use Astryx components and the neutral theme. Vite compiles the app’s StyleX overrides. See [ADR 0015](../../docs/adr/0015-style-through-the-astryx-ladder.md).
 
-```bash
-bun --bun run test
-```
+## Forms
 
-## Styling
+Use the request codec from `@effect-bun-starter/domain` with `useFormValidation`. Submit the decoded value from TanStack Form’s `schemaOutputs` so transformations such as trimming apply to the payload. The Store example in `src/features/admin/admin-sections.tsx` shows how to return a field-specific refusal with `createValidationError`. The shared `submitForm` handler focuses the first invalid control after React renders the error.
 
-This project uses [Astryx](https://github.com/facebook/astryx) with the neutral theme. Base and theme styles are imported from the published packages in `src/styles.css`; no styling build plugin is required.
+The account forms share the API’s account email rules. Better Auth also expects a dotted domain. Its new-password limits apply to sign-up and reset only.
 
-## Deploy with Nitro
+## Translations
 
-This project uses Nitro as a generic server adapter, so it can run on any Node-compatible host.
+Edit the flat JSON catalogs under `messages/`. Use the same message IDs and named placeholders in every language. Vite and Vitest compile the catalogs with Paraglide. Typechecking runs the compiler first, and `bun run --cwd apps/web i18n` refreshes editor types on demand. Generated files under `src/generated/` stay out of Git.
 
-```bash
-bun --bun run build
-node .output/server/index.mjs
-```
-
-The build output is a self-contained Node server. To deploy, push the `.output/` directory to your host (Render, Fly.io, your own VPS, etc.) and run the server command above.
-
-For host-specific presets (Vercel, Netlify, Cloudflare, AWS Lambda, etc.) and tuning, see https://v3.nitro.build/deploy.
-
-## Routing
-
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from "@tanstack/react-router";
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
-
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "My App" },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-});
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from "@tanstack/react-start";
-
-const getServerTime = createServerFn({
-  method: "GET",
-}).handler(async () => {
-  return new Date().toISOString();
-});
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState("");
-
-  useEffect(() => {
-    getServerTime().then(setTime);
-  }, []);
-
-  return <div>Server time: {time}</div>;
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from "@tanstack/react-router";
-import { json } from "@tanstack/react-start";
-
-export const Route = createFileRoute("/api/hello")({
-  server: {
-    handlers: {
-      GET: () => json({ message: "Hello, World!" }),
-    },
-  },
-});
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from "@tanstack/react-router";
-
-export const Route = createFileRoute("/people")({
-  loader: async () => {
-    const response = await fetch("https://swapi.dev/api/people");
-    return response.json();
-  },
-  component: PeopleComponent,
-});
-
-function PeopleComponent() {
-  const data = Route.useLoaderData();
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  );
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-# Demo files
-
-Files prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+Pass the typed route locale explicitly, as in `m.storeCreated({ name }, { locale })`. This keeps simultaneous server renders independent. Only `/` negotiates a language from a cookie and the request headers. See the [language checklist](../../README.md#to-add-a-language) when adding another locale.

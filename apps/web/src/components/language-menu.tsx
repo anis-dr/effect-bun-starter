@@ -7,16 +7,15 @@ import { useLocation, useRouter } from "@tanstack/react-router";
 import { Option } from "effect";
 import { Languages } from "lucide-react";
 
-import { setLocalePreference } from "#lib/locale-preference";
-
+import { setLocalePreference } from "#/server/locale-preference";
 import {
   isLocale,
   type Locale,
   localeNames,
   locales,
-  messages,
+  m,
   switchLocale,
-} from "../i18n";
+} from "#lib/i18n";
 
 /**
  * Language control: an icon button opening a radio list of languages, each
@@ -28,7 +27,7 @@ export const LanguageMenu = ({ locale }: { readonly locale: Locale }) => {
     select: (location) => `${location.pathname}${location.searchStr}`,
   });
   const router = useRouter();
-  const label = messages[locale].language;
+  const label = m.language({}, { locale });
   const choose = (next: string) =>
     Option.map(Option.liftPredicate(next, isLocale), (to) => {
       void setLocalePreference({ data: to });

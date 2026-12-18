@@ -4,7 +4,7 @@ import {
   createStart,
 } from "@tanstack/react-start";
 
-import { handleTracingRequest } from "./tracing-middleware.server";
+import { handleTracingRequest } from "../tracing-middleware.server";
 
 const tracingMiddleware = createMiddleware().server((options) =>
   handleTracingRequest(options)
