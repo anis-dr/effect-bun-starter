@@ -2,6 +2,7 @@ import { StoresQuery, type StoresResponse } from "@effect-bun-starter/domain";
 import { createServerFn } from "@tanstack/react-start";
 import { Effect, Schema } from "effect";
 
+import { runServerRequest } from "./request-context.server";
 import { api } from "./server-api";
 
 /** What the page shows: the stores the search found, or that the API
@@ -18,7 +19,7 @@ type StoreListing =
 export const getStores = createServerFn()
   .validator(Schema.decodeUnknownSync(StoresQuery))
   .handler(({ data }) =>
-    Effect.runPromise(
+    runServerRequest(
       api.pipe(
         Effect.flatMap((client) => client.stores.list({ query: data })),
         Effect.map((stores): StoreListing => ({ status: "ok", stores })),

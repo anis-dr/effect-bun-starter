@@ -5,6 +5,8 @@ import {
   AdminUnavailable,
   allow,
   Api,
+  CurrentAccount,
+  Forbidden,
 } from "@effect-bun-starter/domain";
 import { Effect, Option } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
@@ -36,30 +38,55 @@ export const adminAdminsLayer = HttpApiBuilder.group(
         Effect.gen(function* appointAdmin() {
           yield* allow("admin.appoint");
           const db = yield* Database;
-          const [account] = yield* db
-            .select({ ...adminFields, emailVerified: user.emailVerified })
-            .from(user)
-            .where(eq(user.email, payload.email.toLowerCase()))
-            .pipe(
-              Effect.catch(unavailable("AdminAdmins.findAccount", failure))
-            );
-          const found = yield* Option.fromUndefinedOr(account).pipe(
-            Effect.fromOption(
-              () =>
-                new AccountNotFound({ message: "No account has this email" })
+          const actor = yield* CurrentAccount;
+          // Lock the account until the appointment commits so its address
+          // and verification state cannot change between the check and insert.
+          return yield* db.$client
+            .withTransaction(
+              Effect.gen(function* appointVerified() {
+                const [candidate] = yield* db
+                  .select({ ...adminFields, emailVerified: user.emailVerified })
+                  .from(user)
+                  .where(eq(user.email, payload.email.toLowerCase()))
+                  .for("update");
+                const found = yield* Option.fromUndefinedOr(candidate).pipe(
+                  Effect.fromOption(
+                    () =>
+                      new AccountNotFound({
+                        message: "No account has this email",
+                      })
+                  )
+                );
+                // The configured owner must not retain an appointment after rotation.
+                if (found.userId === actor.userId)
+                  return yield* new Forbidden({
+                    message: "Cannot appoint yourself",
+                  });
+                if (!found.emailVerified) {
+                  return yield* new AccountNotVerified({
+                    message: "This account has not verified its email",
+                  });
+                }
+                yield* db
+                  .insert(admins)
+                  .values({ userId: found.userId })
+                  .onConflictDoNothing();
+                return {
+                  email: found.email,
+                  name: found.name,
+                  userId: found.userId,
+                };
+              })
             )
-          );
-          if (!found.emailVerified) {
-            return yield* new AccountNotVerified({
-              message: "This account has not verified its email",
-            });
-          }
-          yield* db
-            .insert(admins)
-            .values({ userId: found.userId })
-            .onConflictDoNothing()
-            .pipe(Effect.catch(unavailable("AdminAdmins.appoint", failure)));
-          return { email: found.email, name: found.name, userId: found.userId };
+            .pipe(
+              Effect.catchTags({
+                EffectDrizzleQueryError: unavailable(
+                  "AdminAdmins.appoint",
+                  failure
+                ),
+                SqlError: unavailable("AdminAdmins.appoint", failure),
+              })
+            );
         }).pipe(Effect.withSpan("AdminAdmins.appoint"))
       )
       .handle("remove", ({ params }) =>

@@ -6,14 +6,15 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "auth:secret": "bunx @better-auth/cli@latest secret",
     "build": "tsc --build",
     "test": "bun --env-file=../../.env vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json"
   },
   "dependencies": {
+    "@alchemy.run/better-auth": "2.0.0-beta.87",
     "@effect-bun-starter/database": "workspace:*",
     "@effect-bun-starter/email": "workspace:*",
+    "alchemy": "2.0.0-beta.87",
     "better-auth": "^1.7.6",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",

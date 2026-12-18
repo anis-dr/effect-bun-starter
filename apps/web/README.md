@@ -3,13 +3,13 @@
 Run these commands from the repository root after `bun install --frozen-lockfile`. See the [project setup](../../README.md) for the API and database.
 
 ```bash
-bun run --cwd apps/web dev
+bun run dev
 bun run --cwd apps/web i18n:check
 bun run --cwd apps/web test
 bun run --cwd apps/web build
 ```
 
-The production build runs on Node with `node apps/web/.output/server/index.mjs`.
+Alchemy runs TanStack Start on a Cloudflare Worker alongside the API. See the [deployment guide](../../docs/deployment.md) for production settings.
 
 ## Where to make changes
 

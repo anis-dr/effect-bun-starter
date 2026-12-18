@@ -11,8 +11,6 @@ export class ImageDecodeError extends Schema.TaggedError<ImageDecodeError>()(
   { cause: Schema.Defect() }
 ) {}
 
-const undecodable = (cause: unknown) => new ImageDecodeError({ cause });
-
 const notAnImage = () =>
   new UnsupportedImage({ message: "Send a JPEG, PNG or WebP image" });
 
@@ -54,27 +52,6 @@ export interface ImageCodec {
     options: { readonly quality: number; readonly width: Option.Option<number> }
   ) => Effect.Effect<Uint8Array, ImageDecodeError>;
 }
-
-/** Bun's built-in codec (libwebp, lanczos3 resize), so no image library is
- * installed. */
-const bunCodec: ImageCodec = {
-  webp: (bytes, { quality, width }) =>
-    Effect.tryPromise({
-      catch: undecodable,
-      try: () =>
-        Option.match(width, {
-          onNone: () => new Bun.Image(bytes),
-          onSome: (copyWidth) => new Bun.Image(bytes).resize(copyWidth),
-        })
-          .webp({ quality })
-          .bytes(),
-    }),
-  width: (bytes) =>
-    Effect.tryPromise({
-      catch: undecodable,
-      try: () => new Bun.Image(bytes).metadata(),
-    }).pipe(Effect.map((metadata) => metadata.width)),
-};
 
 /** Everything done to an uploaded image: the size limit, the accepted types,
  * decoding, WebP re-encoding and the resized copies. The codec underneath
@@ -141,7 +118,4 @@ export class ImageProcessor extends Context.Service<
       })
     );
   };
-
-  /** Over Bun's built-in codec. */
-  static readonly layerBun = ImageProcessor.layer(bunCodec);
 }

@@ -3,32 +3,23 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build ./src/main.ts --outdir ./dist --target bun",
-    "dev": "bun --env-file=../../.env --watch ./src/main.ts",
-    "start": "bun --env-file=../../.env ./src/main.ts",
     "test": "bun --bun --env-file=../../.env vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json"
   },
   "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.87",
+    "@alchemy.run/sql": "2.0.0-beta.87",
     "@effect-bun-starter/auth": "workspace:*",
     "@effect-bun-starter/database": "workspace:*",
     "@effect-bun-starter/domain": "workspace:*",
     "@effect-bun-starter/email": "workspace:*",
-    "@effect/opentelemetry": "catalog:",
-    "@effect/platform-bun": "catalog:",
-    "@opentelemetry/api": "^1.9.1",
-    "@opentelemetry/api-logs": "^0.222.0",
-    "@opentelemetry/exporter-logs-otlp-http": "^0.222.0",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.222.0",
-    "@opentelemetry/resources": "^2.11.0",
-    "@opentelemetry/sdk-logs": "^0.222.0",
-    "@opentelemetry/sdk-trace-base": "^2.11.0",
-    "@opentelemetry/sdk-trace-node": "^2.11.0",
-    "@opentelemetry/semantic-conventions": "^1.43.0",
+    "alchemy": "2.0.0-beta.87",
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261110.1",
     "@effect-bun-starter/typescript-config": "workspace:*",
+    "@effect/platform-bun": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/bun": "catalog:",
     "vitest": "catalog:"

@@ -26,7 +26,13 @@ export class AccountUnavailable extends Schema.TaggedError<AccountUnavailable>()
 /** A multipart form with the image file in the `image` field. */
 export const SetAvatarRequest = Schema.Struct({
   image: Multipart.SingleFileSchema,
-}).pipe(HttpApiSchema.asMultipart());
+}).pipe(
+  HttpApiSchema.asMultipartStream({
+    maxParts: 1,
+    maxFileSize: maxImageBytes,
+    maxTotalSize: maxImageBytes + 64 * 1024,
+  })
+);
 
 /** `image`: the account's new avatar URL, also Better Auth's `user.image`. */
 export const AvatarResponse = Schema.Struct({ image: Schema.String });

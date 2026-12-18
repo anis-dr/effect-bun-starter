@@ -31,18 +31,17 @@ export const startBrowserTelemetry = () => {
     return;
   }
 
-  globalThis.__effectBunStarterWebClientOtelStarted = Option.some(true);
-
   const configProvider = ConfigProvider.fromUnknown(import.meta.env);
 
   const traceUrl = Effect.runSync(
-    Config.String("VITE_OTEL_EXPORTER_OTLP_TRACES_URL").pipe(
-      Config.withDefault("/api/otel/v1/traces"),
+    Config.option(Config.NonEmptyString("VITE_BROWSER_TRACE_URL")).pipe(
       Effect.provideService(ConfigProvider.ConfigProvider, configProvider)
     )
   );
+  if (Option.isNone(traceUrl)) return;
+  globalThis.__effectBunStarterWebClientOtelStarted = Option.some(true);
   const deploymentEnvironment = Effect.runSync(
-    Config.String("VITE_OTEL_DEPLOYMENT_ENVIRONMENT").pipe(
+    Config.String("MODE").pipe(
       Config.withDefault("development"),
       Effect.provideService(ConfigProvider.ConfigProvider, configProvider)
     )
@@ -64,7 +63,7 @@ export const startBrowserTelemetry = () => {
     spanProcessors: [
       new SafeSpanProcessor(
         new OTLPTraceExporter({
-          url: traceUrl,
+          url: traceUrl.value,
         })
       ),
     ],
@@ -72,14 +71,15 @@ export const startBrowserTelemetry = () => {
 
   provider.register({ contextManager: new ZoneContextManager() });
 
-  const resolvedTraceUrl = new URL(traceUrl, globalThis.location.origin).href;
+  const resolvedTraceUrl = new URL(traceUrl.value, globalThis.location.origin)
+    .href;
   const apiUrlPattern = new RegExp(`^${escapeRegExp(apiBaseUrl)}(?:/|$)`);
 
   registerInstrumentations({
     tracerProvider: provider,
     instrumentations: [
       new FetchInstrumentation({
-        ignoreUrls: [traceUrl, resolvedTraceUrl, /\/__tsd\//],
+        ignoreUrls: [traceUrl.value, resolvedTraceUrl, /\/__tsd\//],
         propagateTraceHeaderCorsUrls: [apiUrlPattern],
       }),
     ],

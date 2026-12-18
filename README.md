@@ -1,6 +1,6 @@
 # Effect Bun Starter
 
-A full-stack TypeScript monorepo starter built around Bun and Effect v4. It includes a typed HTTP API, TanStack Start web app, PostgreSQL persistence, Better Auth, OpenTelemetry, shared UI and domain packages, and repository-wide verification through Turborepo.
+A full-stack TypeScript monorepo starter built around Bun and Effect v4. It includes a typed HTTP API, TanStack Start web app, PostgreSQL persistence, Better Auth, two Cloudflare Workers managed by Alchemy, shared UI and domain packages, and repository-wide verification through Turborepo.
 
 The repository is a GitHub template: create a new project from it, rename the starter identifiers, and replace the example resource (stores) with your first domain feature. Accounts, roles, email, uploads, search, languages and theming are already wired, so a new project starts on its own features.
 
@@ -20,47 +20,33 @@ cd my-app
 
 - [Bun](https://bun.sh/) 1.4.2 or a compatible release
 - [Node.js](https://nodejs.org/) 24.15 or newer in the 24.x line for lint and tests (see [`.nvmrc`](.nvmrc))
-- [Docker](https://docs.docker.com/get-docker/) with Docker Compose
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose, or PostgreSQL 18 on loopback with a UTF-8 database and support for `unaccent` and `pg_trgm`
 
 ## Quick start
+
+Run these commands in a new checkout. Local development needs no Cloudflare account, API keys or email service.
 
 ```bash
 cp .env.example .env
 bun install --frozen-lockfile
 bun run db:up
-bun run mail:up
-bun --filter @effect-bun-starter/database db:migrate
+bun run --cwd packages/database db:migrate
 bun run dev
 ```
 
-Before starting the apps:
+Alchemy starts two local Workers. Open [the English store list](http://localhost:3000/en) or [the French store list](http://localhost:3000/fr). The API serves [health](http://localhost:3002/health) and [stores](http://localhost:3002/stores). PostgreSQL listens on port 5437. Stop Alchemy with Ctrl+C and stop the database with `docker compose stop database`.
 
-1. Replace the `BETTER_AUTH_SECRET` placeholder in `.env` with a cryptographically random value containing at least 32 characters.
-2. Set `SUPERADMIN_EMAIL` to your own email, then create an account with it at http://localhost:3000/en/sign-in?mode=signUp and open the confirmation link it mails you (Mailpit: http://localhost:8025). Once the address is confirmed, that account opens the admin area and appoints other admins; only accounts with a confirmed email can be appointed.
+To try admin actions, set `SUPERADMIN_EMAIL` in `.env` before starting Alchemy. [Sign up](http://localhost:3000/en/sign-in?mode=signUp) with that address. Open the verification link from the newest file in `.alchemy/local/email/text/`. Until verification, the account has member access. A verified superadmin can create stores and appoint other verified accounts as admins.
 
-Password-reset and other account email goes to the local Mailpit inbox at http://localhost:8025. Preview and edit the email templates with `bun run email:dev` (http://localhost:3005).
-
-If your database volume predates the switch to the glibc `postgres:18` image (an older Alpine volume), recreate it once so it is initialized with a UTF-8 locale, which accent-insensitive search needs: `docker compose down -v` (this deletes the local data), then `bun run db:up` and migrate again.
-
-Local services:
-
-| Service    | URL                          |
-| ---------- | ---------------------------- |
-| Web        | http://localhost:3000        |
-| API        | http://localhost:3002        |
-| API health | http://localhost:3002/health |
-| PostgreSQL | `localhost:5437`             |
-| Mailpit    | http://localhost:8025        |
-
-`bun run dev` starts the API and web workspaces through Turborepo. Stop them with `Ctrl+C`. Stop the database and Mailpit separately with `docker compose down`.
+Alchemy captures verification and password-reset mail locally. Its development console shows mail metadata and the capture path. Keep `.alchemy/` and `.scratchpad/` private. They can contain working links, state, credentials and uploaded data. Preview templates separately with `bun run email:dev` on port 3005.
 
 ## What's included
 
 - **Example resource:** stores, from table to page. The home page lists and searches them on the server; admins create them in the admin area.
 - **Accounts:** sign in, create an account, forgot and reset password on [Better Auth](https://www.better-auth.com/); the header shows the signed-in account, read on the server, with its avatar. An account page uploads or removes the avatar and signs out.
-- **Roles:** `member`, `admin` and `superadmin` (the account whose email is `SUPERADMIN_EMAIL`), checked with [Permix](https://permix.letstri.dev/) on every API action ([ADR 0012](docs/adr/0012-use-permix-effect-for-authorization.md)). The admin area creates stores; the superadmin also appoints and removes admins; members get an access-denied page.
-- **Email:** `packages/email` with a `Mailer` (Resend in production, SMTP to Mailpit locally) and a password-reset email in the language of the page it was requested from.
-- **Uploads:** `FileStorage` (local disk, served at `/uploads`) with a `files` table, and WebP image processing with Bun.Image for avatars.
+- **Roles:** `member`, `admin` and `superadmin` (the verified account selected for the current environment), checked with [Permix](https://permix.letstri.dev/) on every API action ([ADR 0012](docs/adr/0012-use-permix-effect-for-authorization.md)). The admin area creates stores; the superadmin also appoints and removes admins; members get an access-denied page.
+- **Email:** Cloudflare Email Sending through `Mailer` and localized React Email templates for verification and password resets.
+- **Uploads:** Cloudflare Images converts avatars to WebP and makes width variants. R2 holds the bytes, PostgreSQL tracks the files, and the API serves them under `/uploads/`.
 - **Search:** typo- and accent-tolerant search with `pg_trgm` and `unaccent` (`GET /stores?q=`, [ADR 0017](docs/adr/0017-search-by-folded-trigram-similarity.md)).
 - **Typed IDs:** entity ids cross the API as prefixed TypeIDs (`store_…`) over UUIDv7 ([ADR 0013](docs/adr/0013-typed-prefixed-ids.md)).
 - **Rendering:** public pages render on the server with their data from the route loader; signed-in areas render in the browser ([ADR 0016](docs/adr/0016-render-by-audience.md)).
@@ -69,33 +55,34 @@ Local services:
 - **Theme:** light, dark or system, stored in a cookie and rendered on the server, so reloads don't flash.
 - **Forms:** TanStack Form with Effect Schema validation, errors after blur or submit, API refusals shown on their field, and focus moved to what needs attention.
 - **Security:** server functions forward the session cookie to the API and reject cross-site calls (`createCsrfMiddleware`); `?redirect=` targets must stay on the site.
+- **Telemetry:** Both Workers log the response status. Optional OTLP export covers server traces and logs, with a separate public destination for browser traces. See [telemetry setup](docs/deployment.md#telemetry).
 - **Editor:** `.zed/settings.json` runs tsgo as the primary language server and vtsls for refactors.
 
 ## Included stack
 
-- [Bun](https://bun.sh/) for package management and the API runtime
+- [Bun](https://bun.sh/) for package management, migrations, tests and local tooling
 - [Effect v4](https://effect.website/) for typed effects, configuration, layers, schemas, HTTP contracts, and testing
 - [Turborepo](https://turbo.build/repo) for workspace task orchestration
 - [TanStack Start](https://tanstack.com/start) and React 19 for the web application
-- [Better Auth](https://www.better-auth.com/) with an Effect-backed Drizzle adapter
+- [Better Auth](https://www.better-auth.com/) with the Alchemy integration and a Drizzle adapter
 - [Drizzle ORM](https://orm.drizzle.team/) and PostgreSQL 18 for persistence
-- [OpenTelemetry](https://opentelemetry.io/) for API, server, and browser traces and logs
+- [Alchemy](https://alchemy.run/) for development, Cloudflare bindings and deployment
 - TypeScript 7 with [`@effect/tsgo`](https://www.npmjs.com/package/@effect/tsgo)
 - [Vitest](https://vitest.dev/) and `@effect/vitest` for tests
 - [Astryx](https://github.com/facebook/astryx) with its neutral theme for accessible React UI
 - OXC-based formatting and linting through Oxfmt and Ultracite
-- Nitro for the production web server output
 
-Some core dependencies currently use beta or release-candidate versions, including Drizzle ORM and Nitro. Upgrade them deliberately and run every verification command after dependency changes.
+Some core dependencies currently use beta or release-candidate versions, including Drizzle ORM and Alchemy. Upgrade them deliberately and run every verification command after dependency changes.
 
 ## Workspace layout
 
 ```text
+alchemy.run.ts           Stack, state selection and Worker configuration
 apps/
-├── api/                 Bun HTTP API, auth routes, telemetry, handlers
-└── web/                 TanStack Start application and telemetry proxy
+├── api/                 Effect HTTP Worker, auth routes, bindings and handlers
+└── web/                 TanStack Start Worker and browser application
 packages/
-├── auth/                Better Auth configuration and Effect adapter
+├── auth/                Better Auth configuration and session service
 ├── database/            PostgreSQL layer, Drizzle schema, migrations, search helpers
 ├── domain/              Shared Effect Schema and HttpApi contracts, typed IDs, permissions
 ├── email/               Mailer and react-email templates
@@ -112,9 +99,8 @@ Run these commands from the repository root:
 
 | Command | Purpose |
 | --- | --- |
-| `bun run dev` | Start all development tasks |
+| `bun run dev` | Start both local Workers with Alchemy |
 | `bun run db:up` | Start the local PostgreSQL container and wait for health |
-| `bun run mail:up` | Start Mailpit, the local SMTP server and inbox |
 | `bun run email:dev` | Preview the email templates on port 3005 |
 | `bun --filter @effect-bun-starter/database db:migrate` | Apply committed Drizzle migrations |
 | `bun --filter @effect-bun-starter/database auth:generate` | Regenerate Better Auth tables after changing the CLI config in `packages/database/scripts/auth-cli.ts` |
@@ -126,44 +112,32 @@ Run these commands from the repository root:
 | `bun run test:quality` | Exercise the lint and architecture gates on isolated fixtures |
 | `bun run lint` | Check type-aware lint rules and formatting through Ultracite |
 | `bun run format` | Check formatting through Oxfmt |
-| `bun run build` | Build the API and web applications |
+| `bun run build` | Build the shared packages and check the web Vite build |
 | `bun run --cwd apps/web i18n:check` | Compile the web catalogs and verify languages, message IDs and placeholders |
 | `bun run lint:fix` | Apply supported lint fixes |
 | `bun run format:fix` | Format the repository |
 | `scripts/stack.sh up <name>` | Start a throwaway API and web stack on its own database and free ports |
+| `scripts/stack.sh smoke <name>` | Start an isolated stack and exercise both Workers over HTTP |
 | `scripts/stack.sh down <name>` | Stop that stack and drop its database |
 
-`scripts/stack.sh` starts its servers from an empty environment plus the variables it sets, reading the rest from `.env`. An agent harness started in a repository auto-loads that repository's `.env`, so every process it launches inherits `DATABASE_URL`, and an inherited variable beats `bun --env-file`. Smoke runs that start servers by hand land on whichever database the harness loaded.
+Use a fresh name for each isolated stack. The script reads the loopback database URL from `.env`, creates a separate suffixed database, runs migrations and picks two free ports. It requires permission to create databases. Each stack gets its own Alchemy stage. Local email captures share a directory. The smoke run leaves the stack available for inspection until you run `scripts/stack.sh down <name>`, which drops that stack's database.
 
 ## Configuration
 
-Start with `.env.example`:
+Local settings live in `.env`. Alchemy generates the Better Auth signing secret and keeps it in stage state. The web app and API derive their URLs, CORS policy, auth callbacks and cookie scope from the same settings. Use `localhost` consistently in the browser so both ports receive the session cookie.
 
-| Variable | Required | Default or example | Purpose |
-| --- | --- | --- | --- |
-| `DATABASE_URL` | Yes | `postgres://postgres:postgres@localhost:5437/effect_bun_starter` | PostgreSQL connection used by the API, migrations, and database tests |
-| `BETTER_AUTH_SECRET` | Yes | Replace the example value | Better Auth signing secret; minimum 32 characters |
-| `BETTER_AUTH_URL` | Yes | `http://localhost:3002` | API URL that serves the Better Auth routes |
-| `BETTER_AUTH_TRUSTED_ORIGIN` | No | `http://localhost:3000` | Web origin trusted by Better Auth and the only origin API CORS allows |
-| `BETTER_AUTH_COOKIE_DOMAIN` | With sibling subdomains | Commented out | Parent domain the API and web hosts share (`example.com`); the session cookie is set on it. It must be a registrable domain: browsers drop cookies set on a public suffix such as `co.uk` or `com`, and the API does not check this. See [Deployment topology](#deployment-topology) |
-| `PORT` | No | `3002` | API listen port |
-| `VITE_API_URL` | No | `http://localhost:3002` | API base URL used by the web client |
-| `SUPERADMIN_EMAIL` | No | `owner@example.com` (commented out) | The one account that appoints and removes admins; unset, there is no superadmin |
-| `MAIL_TRANSPORT` | No | `smtp` | `smtp` sends through `SMTP_URL`; `resend` sends through Resend |
-| `SMTP_URL` | With `smtp` | `smtp://localhost:1025` | SMTP server; Mailpit locally |
-| `RESEND_API_KEY` | With `resend` | Commented out | Resend API key for production email |
-| `EMAIL_FROM` | Yes | `App <no-reply@example.com>` | Sender of every email; with Resend, on a verified domain |
-| `APP_NAME` | No | `App` | Product name the emails show |
-| `UPLOADS_DIR` | No | `uploads` | Directory for uploaded files, relative to the API's working directory |
-| `UPLOADS_URL` | No | `http://localhost:3002/uploads` | Public base URL of uploaded files |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | `http://127.0.0.1:27686` | OTLP HTTP collector base URL for server traces and logs |
-| `OTEL_DEPLOYMENT_ENVIRONMENT` | No | `development` | Deployment environment recorded on server telemetry |
-| `OTEL_SERVICE_VERSION` | No | `0.0.0` | Service version recorded on server telemetry |
-| `VITE_OTEL_EXPORTER_OTLP_TRACES_URL` | No | `/api/otel/v1/traces` | Browser trace export URL |
-| `VITE_OTEL_DEPLOYMENT_ENVIRONMENT` | No | `development` | Deployment environment recorded on browser traces |
-| `VITE_OTEL_SERVICE_VERSION` | No | `0.0.0` | Service version recorded on browser traces |
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | See `.env.example` | Loopback PostgreSQL URL with user, password, port and database, without query parameters |
+| `PORT` | `3002` | API Worker port |
+| `WEB_PORT` | `3000` | TanStack Start Worker port |
+| `SUPERADMIN_EMAIL` | Unset | Verified account allowed to appoint and remove admins |
+| `APP_NAME` | `App` | Name shown in email templates |
+| `TELEMETRY_ENDPOINT` | Unset | Optional loopback OTLP/HTTP collector base URL for the two Workers |
+| `TELEMETRY_AUTHORIZATION` | Unset | Optional server-only Authorization header for that collector |
+| `BROWSER_TRACE_URL` | Unset | Optional public loopback trace URL ending in `/v1/traces`, with CORS enabled |
 
-API CORS allows `BETTER_AUTH_TRUSTED_ORIGIN`, with credentials so browser sessions reach the API. Set it to the deployed web origin before exposing the API publicly. The API does not start without `EMAIL_FROM`, nor without `SMTP_URL` when the transport is `smtp`.
+See [deployment](docs/deployment.md) for production inputs and the logging policy.
 
 ## Customize the starter
 
@@ -172,7 +146,7 @@ Rename these identifiers before building product features:
 - Root name: `effect-bun-starter`
 - Workspace scope: `@effect-bun-starter/*`
 - Database name: `effect_bun_starter`
-- Service names beginning with `effect-bun-starter-`
+- Alchemy stack name `EffectBunStarter` in `alchemy.run.ts` before the first deployment
 
 Find remaining occurrences with:
 
@@ -180,7 +154,7 @@ Find remaining occurrences with:
 git grep -n -i -E 'effect-bun-starter|effect_bun_starter'
 ```
 
-Update package names, imports, TypeScript configuration references, telemetry service names, Docker configuration, environment examples, and the lockfile together. Then run `bun install` to regenerate workspace metadata and execute the full verification suite.
+Update package names, imports, TypeScript configuration references, Alchemy stack name, Docker configuration, environment examples, and the lockfile together. Then run `bun install` to regenerate workspace metadata and execute the full verification suite.
 
 Set `appName` in each `apps/web/messages/*.json` catalog and set `APP_NAME` for the emails.
 
@@ -192,7 +166,7 @@ Delete or replace the example resource only after its replacement covers the sam
 2. Translate `apps/web/messages/en.json` into `apps/web/messages/<locale>.json`, keeping every key and named placeholder. Add the Astryx component strings to `apps/web/src/app/astryx-messages.ts`.
 3. Add the language to `EmailLocale`, `emailLocales` and `emailCopy` in `packages/email/src/copy.ts`.
 4. Extend the supported-language cases in `packages/auth/test/link-locale.test.ts`. The fallback case needs a language the app does not support.
-5. Run `bun run --cwd apps/web i18n:check` and `bun run typecheck`. Request a reset from `/<locale>/forgot-password` and confirm the message in Mailpit uses the new language and links to `/<locale>/reset-password`.
+5. Run `bun run --cwd apps/web i18n:check` and `bun run typecheck`. Request a reset from `/<locale>/forgot-password` and confirm the message in `.alchemy/local/email/text/` uses the new language and links to `/<locale>/reset-password`.
 
 ## Verify the project
 
@@ -213,37 +187,11 @@ Fallow checks the whole workspace. Web code can import domain contracts. Databas
 
 API, database, and auth tests require the configured PostgreSQL instance, migrated. Start it with `bun run db:up` first.
 
-## Production builds
+For a real HTTP check, run `scripts/stack.sh smoke verify`. It exercises both Workers, the local bindings, bilingual SSR and search, auth emails, roles, avatar replacement and deletion, and response logging. Use `scripts/stack.sh down verify` when you no longer need its database.
 
-Build every workspace:
+## Deployment
 
-```bash
-bun run build
-```
-
-Run the bundled API with Bun:
-
-```bash
-bun --env-file=.env apps/api/dist/main.js
-```
-
-Run the Nitro web server with Node:
-
-```bash
-node apps/web/.output/server/index.mjs
-```
-
-The web output under `apps/web/.output/` is a self-contained Nitro server. Configure production secrets, database connectivity, CORS origins, email, the uploads directory and URL, and the OTLP endpoint in the deployment environment rather than committing an `.env` file.
-
-For host-specific Nitro deployment presets, see the [Nitro deployment documentation](https://v3.nitro.build/deploy).
-
-### Deployment topology
-
-The browser signs in against the API directly, and the web server renders signed-in pages by forwarding the browser's cookies to the API. The session cookie must therefore reach both hosts:
-
-- **Same host, different ports** (development, `localhost:3000` and `localhost:3002`): cookies ignore ports, so this works with no setting.
-- **Sibling subdomains** (production, `app.example.com` and `api.example.com`): set `BETTER_AUTH_COOKIE_DOMAIN=example.com`. The API then sets the session cookie on `example.com`, and the web server receives it. The API refuses to start when the domain is not both hosts' parent.
-- **Unrelated domains** are not supported: the web server would never see the session.
+Both applications deploy as Cloudflare Workers through [the Alchemy stack](alchemy.run.ts). Read the [deployment guide](docs/deployment.md) before using a production stage. Even planning against Cloudflare state can create resources.
 
 ## Coding Standards
 

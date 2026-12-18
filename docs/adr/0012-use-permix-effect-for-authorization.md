@@ -2,7 +2,7 @@
 
 Permissions are declared with [Permix](https://permix.letstri.dev) and checked through `permix/effect`, so rules are typed by resource and action and checks run as Effect services. `packages/domain/src/permissions.ts` holds the catalog (`Permissions`), each role's rules (`rolePermissions`) and `allow(action)`, which fails with `Forbidden` (403). The `Authentication` middleware resolves the signed-in account's role and provides a fresh Permix holding that role's rules for every request, so no request sees another's rules.
 
-Roles: `superadmin` is the account whose email equals `SUPERADMIN_EMAIL` (configuration, not a row), `admin` is an account with a row in `admins`, appointed by the superadmin, and `member` is every other signed-in account.
+The `superadmin` is the verified account selected by `SUPERADMIN_EMAIL` locally or `PRODUCTION_SUPERADMIN_EMAIL` in production. The owner cannot grant itself a persistent appointment. An `admin` needs a verified email and a row in `admins`. All other signed-in accounts are members. The appointment transaction locks the account while checking verification and inserting its role.
 
 ## Considered Options
 

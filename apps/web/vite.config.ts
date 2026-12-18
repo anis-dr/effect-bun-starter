@@ -4,15 +4,15 @@ import stylex from "@stylexjs/unplugin";
 import { devtools } from "@tanstack/devtools-vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { nitro } from "nitro/vite";
 import { defineConfig, type Plugin } from "vite";
 
 const config = defineConfig({
+  // Alchemy injects the Cloudflare Vite plugin during dev and deployment.
+  build: { rolldownOptions: { external: [/^cloudflare:/u] } },
   optimizeDeps: { exclude: ["@opentelemetry/instrumentation-fetch"] },
   plugins: [
     paraglideVitePlugin({ project: "./project.inlang" }),
     devtools(),
-    nitro(),
     tanstackStart({
       client: { entry: "app/client.tsx" },
       router: {

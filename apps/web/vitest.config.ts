@@ -14,5 +14,8 @@ export default defineConfig({
     }),
   ],
   resolve: { tsconfigPaths: true },
-  test: { environment: "node" },
+  test: {
+    environment: "node",
+    env: { VITE_API_URL: "https://api.example.com" },
+  },
 });

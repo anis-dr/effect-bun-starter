@@ -1,11 +1,11 @@
 import { Database } from "@effect-bun-starter/database";
 import { assert, layer } from "@effect/vitest";
-import { Deferred, Effect, Fiber, Layer } from "effect";
+import { Deferred, Effect, Fiber, Layer, Option } from "effect";
 import { SecureRandom } from "effect/crypto";
 
 import { FileStorage } from "../src/file-storage.js";
-import { ImageProcessor } from "../src/image-processor.js";
 import { storeImage } from "../src/uploaded-image.js";
+import { testImageLayer } from "./image-codec.js";
 import { pngBytes } from "./test-app.js";
 
 /** Storage in a map; writing a key ending in `hangOn` stores its bytes,
@@ -18,6 +18,7 @@ const memoryStorage = Effect.fn("UploadedImageTest.memoryStorage")(function* (
   const hanging = yield* Deferred.make<void>();
   const neverWritten = yield* Deferred.make<void>();
   const storage = FileStorage.of({
+    get: (key) => Effect.succeed(Option.fromUndefinedOr(stored.get(key))),
     put: Effect.fn("MemoryStorage.put")(function* (key, bytes) {
       stored.set(key, bytes);
       if (key.endsWith(hangOn)) {
@@ -35,11 +36,7 @@ const memoryStorage = Effect.fn("UploadedImageTest.memoryStorage")(function* (
 });
 
 layer(
-  Layer.mergeAll(
-    Database.layer,
-    ImageProcessor.layerBun,
-    SecureRandom.layerWebCrypto
-  )
+  Layer.mergeAll(Database.layer, testImageLayer, SecureRandom.layerWebCrypto)
 )((it) => {
   it.effect("removes every stored file when storing is interrupted", () =>
     Effect.gen(function* () {

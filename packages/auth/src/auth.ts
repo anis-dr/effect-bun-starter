@@ -1,3 +1,4 @@
+import { BetterAuth, Database as AuthDatabase } from "@alchemy.run/better-auth";
 import {
   account,
   session,
@@ -11,9 +12,10 @@ import {
   renderResetPasswordEmail,
   renderVerifyEmail,
 } from "@effect-bun-starter/email";
-import { betterAuth } from "better-auth";
+import { RuntimeContext } from "alchemy/RuntimeContext";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/node-postgres";
+import type { Scope } from "effect";
 import {
   Config,
   Context,
@@ -23,9 +25,10 @@ import {
   Redacted,
   Schema,
 } from "effect";
+import type { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Pool } from "pg";
 
-import { loadAuthConfig } from "./auth-config.js";
+import type { AuthOrigins } from "./auth-config.js";
 import { localeOfLink } from "./link-locale.js";
 
 export class AuthReadError extends Schema.TaggedError<AuthReadError>()(
@@ -37,41 +40,43 @@ export class AuthReadError extends Schema.TaggedError<AuthReadError>()(
 
 export type AuthenticatedUserId = string;
 
-export class AuthDatabaseOpenError extends Schema.TaggedError<AuthDatabaseOpenError>()(
-  "AuthDatabaseOpenError",
-  { cause: Schema.Defect() }
-) {}
+// Better Auth needs a promise-based adapter over the existing Drizzle tables.
+// Alchemy evaluates runtime once per event and closes this pool with the event.
+const authDatabaseLayer = (
+  url: Effect.Effect<Redacted.Redacted<string>, never, RuntimeContext>
+) =>
+  Layer.succeed(
+    AuthDatabase,
+    AuthDatabase.of({
+      provider: "postgres",
+      runtime: Effect.gen(function* openAuthDatabase() {
+        const connectionString = Redacted.value(yield* url);
+        const open = Effect.sync(() => new Pool({ connectionString, max: 1 }));
+        const pool = yield* Effect.acquireRelease(open, (opened) =>
+          Effect.promise(() => opened.end())
+        );
+        return drizzleAdapter(drizzle({ client: pool }), {
+          provider: "pg",
+          schema: { account, session, user, verification },
+          transaction: true,
+        });
+      }),
+    })
+  );
 
-const adapterSchema = { account, session, user, verification };
+const inRequest = Effect.provide(RuntimeContext.phantom);
 
-function openAuthDatabase(databaseUrl: Redacted.Redacted<string>) {
-  const acquire = Effect.try({
-    catch: (cause) => new AuthDatabaseOpenError({ cause }),
-    try: () => {
-      const pool = new Pool({ connectionString: Redacted.value(databaseUrl) });
-      return { db: drizzle({ client: pool }), pool };
-    },
-  });
-  return Effect.acquireRelease(acquire, ({ pool }) =>
-    Effect.promise(() => pool.end())
-  ).pipe(Effect.map(({ db }) => db));
-}
-
-const makeAuth = Effect.gen(function* makeAuth() {
-  const config = yield* loadAuthConfig;
-  const databaseUrl = yield* Config.Redacted("DATABASE_URL");
-  const db = yield* openAuthDatabase(databaseUrl);
+const makeAuth = Effect.fn("Auth.make")(function* (
+  origins: AuthOrigins,
+  secret: Option.Option<Redacted.Redacted<string>>
+) {
   const mailer = yield* Mailer;
   const appName = yield* Config.String("APP_NAME").pipe(
     Config.withDefault("App")
   );
-  // Better Auth calls back into plain promises; run mail with the layer's
-  // services so its spans and logs join the app's tracing.
+  // Alchemy tracks Better Auth background promises with the event lifetime.
+  // A detached fiber could be cancelled before the mail reaches the binding.
   const context = yield* Effect.context<never>();
-  /** Mails `render`'s email for the link `url` to `account`, in the
-   * background: awaiting it would let response time reveal whether an
-   * account exists (Better Auth's advice). A failure is logged; the page
-   * tells everyone the same thing. */
   const mailLink =
     (
       render: (
@@ -94,19 +99,21 @@ const makeAuth = Effect.gen(function* makeAuth() {
         }).pipe(
           Effect.flatMap((email) => mailer.send(account.email, email)),
           Effect.catchCause(() => Effect.logError("Link email failed")),
-          Effect.annotateLogs({ operation: "Auth.mailLink" }),
-          Effect.forkDetach,
-          Effect.asVoid
+          Effect.annotateLogs({ operation: "Auth.mailLink" })
         )
       );
-  const auth = betterAuth({
-    advanced: { crossSubDomainCookies: config.crossSubDomainCookies },
-    baseURL: config.baseURL,
-    database: drizzleAdapter(db, {
-      provider: "pg",
-      schema: adapterSchema,
-      transaction: true,
-    }),
+  const signing = Option.match(secret, {
+    onNone: () => ({}),
+    onSome: (value) => ({ secret: value }),
+  });
+  const auth = yield* BetterAuth({
+    advanced: { crossSubDomainCookies: origins.cookies },
+    baseURL: origins.api,
+    // Drizzle migrations own the tables. Alchemy owns the stable signing secret.
+    migrate: false,
+    logger: { disabled: true },
+    onAPIError: { throw: true },
+    ...signing,
     emailAndPassword: {
       enabled: true,
       // A reset proves control of the email; end every other session.
@@ -119,27 +126,21 @@ const makeAuth = Effect.gen(function* makeAuth() {
       sendOnSignUp: true,
       sendVerificationEmail: mailLink(renderVerifyEmail),
     },
-    // The default logger and the router's fallback console error can
-    // both print database exceptions. Let the HTTP boundary report them.
-    logger: { disabled: true },
-    onAPIError: { throw: true },
-    secret: config.secret,
-    trustedOrigins: config.trustedOrigins,
+    trustedOrigins: [origins.web],
   });
 
   return {
-    handler: auth.handler,
+    handle: auth.fetch.pipe(Effect.orDie, inRequest),
     userId: Effect.fn("Auth.userId")((headers: Headers) =>
-      Effect.tryPromise({
-        catch: (cause) => new AuthReadError({ cause }),
-        try: () => auth.api.getSession({ headers }),
-      }).pipe(
+      auth.getSession(headers).pipe(
+        Effect.mapError((cause) => new AuthReadError({ cause })),
         Effect.map((activeSession) =>
           Option.map(
             Option.fromNullishOr(activeSession),
-            ({ user: authenticatedUser }) => authenticatedUser.id
+            ({ user: owner }) => owner.id
           )
-        )
+        ),
+        inRequest
       )
     ),
   };
@@ -148,12 +149,22 @@ const makeAuth = Effect.gen(function* makeAuth() {
 export class Auth extends Context.Service<
   Auth,
   {
-    readonly handler: (request: Request) => Promise<Response>;
+    readonly handle: Effect.Effect<
+      HttpServerResponse.HttpServerResponse,
+      never,
+      HttpServerRequest.HttpServerRequest | Scope.Scope
+    >;
     readonly userId: (
       headers: Headers
     ) => Effect.Effect<Option.Option<AuthenticatedUserId>, AuthReadError>;
   }
 >()("@effect-bun-starter/auth/Auth") {
-  /** better-auth over `DATABASE_URL`, mailing through the provided Mailer. */
-  static readonly layer = Layer.effect(Auth, makeAuth);
+  static readonly layer = (
+    origins: AuthOrigins,
+    url: Effect.Effect<Redacted.Redacted<string>, never, RuntimeContext>,
+    secret: Option.Option<Redacted.Redacted<string>> = Option.none()
+  ) =>
+    Layer.effect(Auth, makeAuth(origins, secret)).pipe(
+      Layer.provide(authDatabaseLayer(url))
+    );
 }

@@ -17,7 +17,6 @@ import { Route as LocaleAdminRouteImport } from './../routes/$locale.admin'
 import { Route as LocaleForgotPasswordRouteImport } from './../routes/$locale.forgot-password'
 import { Route as LocaleResetPasswordRouteImport } from './../routes/$locale.reset-password'
 import { Route as LocaleSignInRouteImport } from './../routes/$locale.sign-in'
-import { Route as ApiOtelV1TracesRouteImport } from './../routes/api/otel/v1/traces'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -59,11 +58,6 @@ const LocaleSignInRoute = LocaleSignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => LocaleRoute,
 } as any)
-const ApiOtelV1TracesRoute = ApiOtelV1TracesRouteImport.update({
-  id: '/api/otel/v1/traces',
-  path: '/api/otel/v1/traces',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -74,7 +68,6 @@ export interface FileRoutesByFullPath {
   '/$locale/reset-password': typeof LocaleResetPasswordRoute
   '/$locale/sign-in': typeof LocaleSignInRoute
   '/$locale/': typeof LocaleIndexRoute
-  '/api/otel/v1/traces': typeof ApiOtelV1TracesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -84,7 +77,6 @@ export interface FileRoutesByTo {
   '/$locale/reset-password': typeof LocaleResetPasswordRoute
   '/$locale/sign-in': typeof LocaleSignInRoute
   '/$locale': typeof LocaleIndexRoute
-  '/api/otel/v1/traces': typeof ApiOtelV1TracesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -96,7 +88,6 @@ export interface FileRoutesById {
   '/$locale/reset-password': typeof LocaleResetPasswordRoute
   '/$locale/sign-in': typeof LocaleSignInRoute
   '/$locale/': typeof LocaleIndexRoute
-  '/api/otel/v1/traces': typeof ApiOtelV1TracesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -109,7 +100,6 @@ export interface FileRouteTypes {
     | '/$locale/reset-password'
     | '/$locale/sign-in'
     | '/$locale/'
-    | '/api/otel/v1/traces'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -119,7 +109,6 @@ export interface FileRouteTypes {
     | '/$locale/reset-password'
     | '/$locale/sign-in'
     | '/$locale'
-    | '/api/otel/v1/traces'
   id:
     | '__root__'
     | '/'
@@ -130,13 +119,11 @@ export interface FileRouteTypes {
     | '/$locale/reset-password'
     | '/$locale/sign-in'
     | '/$locale/'
-    | '/api/otel/v1/traces'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LocaleRoute: typeof LocaleRouteWithChildren
-  ApiOtelV1TracesRoute: typeof ApiOtelV1TracesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -197,13 +184,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleSignInRouteImport
       parentRoute: typeof LocaleRoute
     }
-    '/api/otel/v1/traces': {
-      id: '/api/otel/v1/traces'
-      path: '/api/otel/v1/traces'
-      fullPath: '/api/otel/v1/traces'
-      preLoaderRoute: typeof ApiOtelV1TracesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -231,7 +211,6 @@ const LocaleRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LocaleRoute: LocaleRouteWithChildren,
-  ApiOtelV1TracesRoute: ApiOtelV1TracesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
