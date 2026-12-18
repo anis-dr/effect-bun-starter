@@ -7,17 +7,6 @@ import { ALCHEMY_DEV } from "alchemy";
 import * as Output from "alchemy/Output";
 import { Boolean, Config, Effect, Option, Redacted, Schema } from "effect";
 
-// Workers invocation events include the raw URL, even when the application
-// omits it. Keep only our own structured logs.
-export const workerDefaults = {
-  compatibility: { date: "2026-09-01" },
-  observability: {
-    enabled: true,
-    logs: { enabled: true, invocationLogs: false },
-    traces: { enabled: false },
-  },
-};
-
 export const originsConfig = Effect.gen(function* originsConfig() {
   if (yield* ALCHEMY_DEV) return yield* localOriginsConfig;
   return yield* productionOriginsConfig;

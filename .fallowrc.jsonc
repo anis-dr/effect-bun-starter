@@ -3,6 +3,7 @@
   "workspaces": { "patterns": ["apps/*", "packages/*"] },
   "entry": [
     "alchemy.run.ts",
+    "scripts/check-web-worker.ts",
     "apps/web/src/app/{client,router,start}.{ts,tsx}",
     "packages/database/drizzle-schema.ts",
     "packages/database/scripts/*.ts",
@@ -28,7 +29,7 @@
       {
         "name": "services",
         "patterns": [
-          "apps/api/src/{authentication-middleware,cloudflare-adapters,dependency-failure,file-storage,image-processor,request-logger,resources,uploaded-image}.ts",
+          "apps/api/src/{authentication-middleware,cloudflare-adapters,dependency-failure,file-storage,image-processor,request-logger,resources,uploaded-image,worker-defaults}.ts",
         ],
       },
       {

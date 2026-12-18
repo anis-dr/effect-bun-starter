@@ -6,12 +6,12 @@ import Api from "./apps/api/src/main.ts";
 import {
   databaseOrigin,
   hostingConfig,
-  workerDefaults,
   originsConfig,
   senderConfig,
   telemetryBindings,
   browserTraceBinding,
 } from "./apps/api/src/resources.ts";
+import { workerDefaults } from "./apps/api/src/worker-defaults.ts";
 
 // Cloudflare state can bootstrap resources even during planning. Refuse
 // incomplete or ambiguous deployment settings before selecting that backend.

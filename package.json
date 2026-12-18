@@ -23,6 +23,7 @@
     "architecture": "fallow architecture --fail-on-issues",
     "astryx": "bun run --cwd apps/web astryx",
     "build": "turbo build",
+    "check:web-worker": "node scripts/check-web-worker.ts",
     "db:up": "docker compose up -d --wait database",
     "email:dev": "bun run --cwd packages/email dev",
     "dev": "ALCHEMY_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false alchemy dev --stage local",

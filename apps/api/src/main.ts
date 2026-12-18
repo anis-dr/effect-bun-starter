@@ -13,12 +13,12 @@ import {
   DatabaseHyperdrive,
   Email,
   hostingConfig,
-  workerDefaults,
   originsConfig,
   senderConfig,
   telemetryBindings,
   Uploads,
 } from "./resources.js";
+import { workerDefaults } from "./worker-defaults.js";
 
 export default class Api extends Cloudflare.Worker<Api>()(
   "Api",

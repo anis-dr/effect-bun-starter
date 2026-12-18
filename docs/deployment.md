@@ -4,7 +4,7 @@
 
 ## Local checks
 
-Run the [quick start](../README.md#quick-start) and [verification commands](../README.md#verify-the-project) on a development database. CI runs the HTTP smoke check with local PostgreSQL, local Alchemy state, simulated mail, R2 and Images. The web build checks Vite compilation. Alchemy injects the Cloudflare plugin and bundles the Workers when it runs the stack.
+Run the [quick start](../README.md#quick-start) and [verification commands](../README.md#verify-the-project) on a development database. CI runs the HTTP smoke check with local PostgreSQL, local Alchemy state, simulated mail, R2 and Images. After the regular Vite build, `bun run check:web-worker` runs Alchemy’s Cloudflare bundler with example inputs and checks the stylesheet linked by the server. This local check builds the artifact without selecting a state backend.
 
 > [!WARNING] Only use `alchemy dev` for local development. Even a plan or dry run with Cloudflare state can provision state resources. CI has no deployment step. Run the production commands below only during an approved deployment.
 

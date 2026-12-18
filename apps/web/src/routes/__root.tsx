@@ -29,7 +29,8 @@ import { pinnedScheme } from "#lib/theme-mode";
 
 import { astryxMessages } from "../app/astryx-messages";
 
-import appCss from "../styles.css?url";
+// Start tracks the final StyleX content hash through the route CSS manifest.
+import "../styles.css";
 
 /** The locale in the path's first segment, if it is one. */
 const localeOf = (pathname: string) =>
@@ -143,7 +144,6 @@ export const Route = createRootRoute({
     );
     return {
       links: [
-        { href: appCss, rel: "stylesheet" },
         // In dev the StyleX plugin serves the app's compiled `stylex.create`
         // rules here; production builds append them to the app stylesheet.
         ...Boolean.match(import.meta.env.DEV, {

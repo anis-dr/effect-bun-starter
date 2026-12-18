@@ -113,6 +113,7 @@ Run these commands from the repository root:
 | `bun run lint` | Check type-aware lint rules and formatting through Ultracite |
 | `bun run format` | Check formatting through Oxfmt |
 | `bun run build` | Build the shared packages and check the web Vite build |
+| `bun run check:web-worker` | Bundle Start with Alchemy and verify that the server references a shipped stylesheet, using example inputs and no Cloudflare state |
 | `bun run --cwd apps/web i18n:check` | Compile the web catalogs and verify languages, message IDs and placeholders |
 | `bun run lint:fix` | Apply supported lint fixes |
 | `bun run format:fix` | Format the repository |
@@ -181,6 +182,7 @@ bun run architecture
 bun run test:quality
 bun run format
 bun run build
+bun run check:web-worker
 ```
 
 Fallow checks the whole workspace. Web code can import domain contracts. Database code can also import the domain, and auth owns its dependency on the database. The reverse import would recreate a cycle. Update the zones in [`.fallowrc.jsonc`](.fallowrc.jsonc) when adding a workspace.
