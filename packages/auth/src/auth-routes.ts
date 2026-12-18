@@ -1,5 +1,5 @@
 import { Boolean, Effect, Layer } from "effect";
-import { HttpEffect, HttpRouter } from "effect/http";
+import { HttpRouter } from "effect/http";
 
 import { Auth } from "./auth.js";
 
@@ -9,9 +9,9 @@ const reportFailure = Effect.logError("Authentication request failed").pipe(
 
 export const authRoutesLayer = Layer.unwrap(
   Effect.gen(function* () {
-    const { handler } = yield* Auth;
-    const request = HttpEffect.fromWebHandler(handler).pipe(
-      Effect.tapError(() => reportFailure),
+    const { handle } = yield* Auth;
+    const request = handle.pipe(
+      Effect.tapCause(() => reportFailure),
       Effect.tap(({ status }) =>
         Boolean.match(status >= 500, {
           onTrue: () => reportFailure,

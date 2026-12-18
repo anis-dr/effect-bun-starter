@@ -4,8 +4,8 @@ import { createPermix } from "permix/effect";
 
 import { Forbidden } from "./api/errors.js";
 
-/** `superadmin`: the account whose email is `SUPERADMIN_EMAIL`. `admin`: an
- * account the superadmin appointed. `member`: every other signed-in account. */
+/** The configured owner and appointed admins must have verified their
+ * email. Every other signed-in account is a member. */
 export const Role = Schema.Literals(["member", "admin", "superadmin"]);
 export type Role = typeof Role.Type;
 

@@ -103,6 +103,28 @@ layer(Layer.merge(TestApp.layer, Database.layer))((it) => {
           [413, "ImageTooLarge"]
         );
 
+        const duplicate = new FormData();
+        for (const filename of ["a.png", "b.png"]) {
+          duplicate.append(
+            "image",
+            new File([pngBytes], filename, { type: "image/png" })
+          );
+        }
+        const invalid = yield* app.request(
+          new Request(avatarUrl, {
+            body: duplicate,
+            headers: { cookie },
+            method: "PUT",
+          })
+        );
+        assert.deepStrictEqual(yield* refusal(invalid), [
+          422,
+          "UnsupportedImage",
+        ]);
+        assert.deepStrictEqual(yield* accountImage(userId), {
+          image: Option.none(),
+          key: Option.none(),
+        });
         const first = yield* app.request(upload(cookie));
         assert.strictEqual(first.status, 200);
         const { image: firstImage } = yield* decodeJson(AvatarResponse, first);

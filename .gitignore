@@ -13,5 +13,9 @@ dist/
 # Library sources cloned for agents to read
 .agent-sources
 
-# Local files (FileStorage filesystem adapter)
+# Keep uploads from pre-Worker checkouts private.
 uploads/
+
+# Local Worker state (including development mail and secrets)
+.alchemy/
+.wrangler/

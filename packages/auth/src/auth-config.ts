@@ -1,62 +1,36 @@
-import { Config, Effect, Option, Redacted, Schema } from "effect";
+import { Config, type Effect, Schema } from "effect";
 
-export class AuthConfigError extends Schema.TaggedError<AuthConfigError>()(
-  "AuthConfigError",
-  {
-    message: Schema.String,
-  }
-) {}
-
-const authSecretConfig = Config.Redacted("BETTER_AUTH_SECRET").pipe(
-  Config.map(Redacted.value)
+/** One origin pair for Better Auth, CORS, SSR, uploads and browser requests.
+ * Production uses the web domain and its api subdomain. */
+export const localOriginsConfig = Config.all({
+  apiPort: Config.Port("PORT").pipe(Config.withDefault(3002)),
+  webPort: Config.Port("WEB_PORT").pipe(Config.withDefault(3000)),
+}).pipe(
+  Config.map(({ apiPort, webPort }) => ({
+    api: `http://localhost:${apiPort}`,
+    web: `http://localhost:${webPort}`,
+    cookies: { enabled: false },
+    apiPort,
+    webPort,
+  }))
 );
 
-const baseURLConfig = Config.URL("BETTER_AUTH_URL").pipe(Config.map(String));
-/** The web app's origin: trusted by better-auth and the only CORS origin. */
-export const trustedOriginConfig = Config.URL(
-  "BETTER_AUTH_TRUSTED_ORIGIN"
+const Domain = Schema.String.check(
+  Schema.isPattern(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/u)
+);
+
+export const productionOriginsConfig = Config.schema(
+  Domain,
+  "PRODUCTION_DOMAIN"
 ).pipe(
-  Config.withDefault(new URL("http://localhost:3000")),
-  Config.map((url) => url.origin)
-);
-/** The parent domain the API and the web app share when they run on sibling
- * subdomains (`example.com` for `api.example.com` and `app.example.com`).
- * The session cookie is then set on it, so the web server receives it and
- * renders signed-in pages. Unset: the cookie stays on the API's host, which
- * works while both run on one host (ports differ in development). */
-const cookieDomainConfig = Config.option(
-  Config.String("BETTER_AUTH_COOKIE_DOMAIN")
+  Config.map((domain) => ({
+    api: `https://api.${domain}`,
+    web: `https://${domain}`,
+    cookies: { domain, enabled: true },
+    domain,
+  }))
 );
 
-export const loadAuthConfig = Effect.gen(function* loadAuthConfig() {
-  const [baseURL, secret, trustedOrigin, cookieDomain] = yield* Config.all([
-    baseURLConfig,
-    authSecretConfig,
-    trustedOriginConfig,
-    cookieDomainConfig,
-  ]);
-
-  if (secret.length < 32) {
-    return yield* new AuthConfigError({
-      message: "BETTER_AUTH_SECRET must be at least 32 characters",
-    });
-  }
-
-  const base = { baseURL, secret, trustedOrigins: [trustedOrigin] };
-  if (Option.isNone(cookieDomain)) {
-    return { ...base, crossSubDomainCookies: { enabled: false } };
-  }
-
-  // A browser drops a cookie whose domain is not the setting host or its
-  // parent, and never sends it to a host outside that domain.
-  const domain = cookieDomain.value;
-  for (const url of [baseURL, trustedOrigin]) {
-    const host = new URL(url).hostname;
-    if (host !== domain && !host.endsWith(`.${domain}`)) {
-      return yield* new AuthConfigError({
-        message: `BETTER_AUTH_COOKIE_DOMAIN ${domain} must be ${host} or a parent of it`,
-      });
-    }
-  }
-  return { ...base, crossSubDomainCookies: { domain, enabled: true } };
-});
+export type AuthOrigins =
+  | Effect.Success<typeof localOriginsConfig>
+  | Effect.Success<typeof productionOriginsConfig>;

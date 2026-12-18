@@ -1,33 +1,26 @@
+import { Auth, localOriginsConfig } from "@effect-bun-starter/auth";
 import { Database } from "@effect-bun-starter/database";
 import { Mailer, type RenderedEmail } from "@effect-bun-starter/email";
-import * as BunHttpServer from "@effect/platform-bun/BunHttpServer";
 import { assert } from "@effect/vitest";
 import {
   ConfigProvider,
   Context,
   Effect,
-  FileSystem,
+  Config,
+  Redacted,
   Layer,
   Option,
   Schedule,
   Schema,
 } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { HttpRouter } from "effect/http";
+import { HttpEffect } from "effect/http";
 
-import { appLayer } from "../src/api.js";
+import { apiHandler } from "../src/api.js";
 import { FileStorage } from "../src/file-storage.js";
-import { ImageProcessor } from "../src/image-processor.js";
+import { testImageLayer } from "./image-codec.js";
 
-class TestAppOpenError extends Schema.TaggedError<TestAppOpenError>()(
-  "TestAppOpenError",
-  { cause: Schema.Defect() }
-) {}
-
-// A 200 × 200 PNG: narrower than the 256 px copy, so copies stop at 200.
-export const pngBytes = Uint8Array.fromBase64(
-  "iVBORw0KGgoAAAANSUhEUgAAAMgAAADICAIAAAAiOjnJAAABeElEQVR42u3SMQ0AAAgEsReGMIQhEBMMDE2q4HKpHjgXCTAWxsJYYCyMhbHAWBgLY4GxMBbGAmNhLIwFxsJYGAuMhbEwFhgLY2EsMBbGwlhgLIyFscBYGAtjgbEwFsYCY2EsjAXGwlgYC4yFsTAWGAtjYSwwFsbCWGAsjIWxwFgYC2OBsTAWxgJjYSyMBcbCWBgLjIWxMBYYC2NhLDAWxsJYYCyMhbHAWBgLY4GxMBbGAmNhLIyFsVTAWBgLY4GxMBbGAmNhLIwFxsJYGAuMhbEwFhgLY2EsMBbGwlhgLIyFscBYGAtjgbEwFsYCY2EsjAXGwlgYC4yFsTAWGAtjYSwwFsbCWGAsjIWxwFgYC2OBsTAWxgJjYSyMBcbCWBgLjIWxMBYYC2NhLDAWxsJYYCyMhbHAWBgLY4GxMBbGAmNhLIwFxsJYGAtjqYCxMBbGAmNhLIwFxsJYGAuMhbEwFhgLY2EsMBbGwlhgLIyFscBYGAtjgbH4ZgEwIsbWNHjppQAAAABJRU5ErkJggg=="
-);
+export { pngBytes } from "./png.js";
 
 /** The account the test app treats as superadmin (`SUPERADMIN_EMAIL`). */
 export const testSuperadminEmail = "superadmin@test.example.com";
@@ -48,50 +41,61 @@ const recordingMailerLayer = Layer.succeed(
   })
 );
 
-/** Stored files in a temporary directory, served at `/uploads` like the
- * real app, removed with the app. */
-const fileStorageTestLayer = Layer.unwrap(
-  FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped()).pipe(
-    Effect.map((directory) =>
-      Layer.provideMerge(
-        FileStorage.layerUploadsRoute(directory),
-        FileStorage.layerFileSystem({
-          directory,
-          publicUrl: "http://localhost:3002/uploads",
-        })
-      )
-    )
-  )
-);
+// Keep cookies valid across the separate database connections used to
+// exercise failures in one test module.
+const signingSecret = Redacted.make(SecureRandom.uuidV4Unsafe());
 
-export const testAppLayer = appLayer.pipe(
-  Layer.provideMerge(fileStorageTestLayer),
-  Layer.provideMerge(ImageProcessor.layerBun),
-  Layer.provideMerge(Database.layer),
-  Layer.provideMerge(SecureRandom.layerWebCrypto),
-  Layer.provide(recordingMailerLayer),
-  Layer.provideMerge(BunHttpServer.layerHttpServices),
-  Layer.provide(
+const makeTestApp = Effect.gen(function* makeTestApp() {
+  const origins = yield* localOriginsConfig;
+  const url = Config.Redacted("DATABASE_URL").pipe(Effect.orDie);
+  const stored = new Map<string, Uint8Array>();
+  const storageLayer = Layer.succeed(
+    FileStorage,
+    FileStorage.of({
+      get: (key) => Effect.succeed(Option.fromUndefinedOr(stored.get(key))),
+      put: (key, bytes) =>
+        Effect.sync(() => {
+          stored.set(key, bytes);
+        }),
+      remove: (key) =>
+        Effect.sync(() => {
+          stored.delete(key);
+        }),
+      url: (key) => `${origins.api}/uploads/${key}`,
+    })
+  );
+  const authLayer = Auth.layer(origins, url, Option.some(signingSecret)).pipe(
+    Layer.provide(recordingMailerLayer)
+  );
+  const handle = yield* apiHandler(
+    origins.web,
+    Layer.mergeAll(
+      authLayer,
+      Database.layer,
+      storageLayer,
+      testImageLayer,
+      SecureRandom.layerWebCrypto
+    )
+  );
+  const context = yield* Effect.context<never>();
+  const handler = HttpEffect.toWebHandler(handle);
+  return {
+    request: Effect.fn("TestApp.request")((request: Request) =>
+      Effect.promise(() => handler(request, context))
+    ),
+  };
+}).pipe(
+  Effect.provide(
     ConfigProvider.layerAdd(
-      ConfigProvider.fromUnknown({ SUPERADMIN_EMAIL: testSuperadminEmail }),
+      ConfigProvider.fromUnknown({
+        ALCHEMY_DEV: "true",
+        SUPERADMIN_EMAIL: testSuperadminEmail,
+        PORT: "3002",
+        WEB_PORT: "3000",
+      }),
       { asPrimary: true }
     )
   )
-);
-
-const acquireApp = Effect.try({
-  catch: (cause) => new TestAppOpenError({ cause }),
-  try: () => HttpRouter.toWebHandler(testAppLayer, { disableLogger: true }),
-}).pipe(Effect.orDie);
-
-const makeTestApp = Effect.acquireRelease(acquireApp, ({ dispose }) =>
-  Effect.promise(dispose)
-).pipe(
-  Effect.map((app) => ({
-    request: Effect.fn("TestApp.request")((request: Request) =>
-      Effect.promise(() => app.handler(request))
-    ),
-  }))
 );
 
 export class TestApp extends Context.Service<

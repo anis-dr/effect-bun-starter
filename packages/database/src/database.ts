@@ -21,16 +21,23 @@ const pgClientLayer = Layer.unwrap(
 export class Database extends Context.Service<Database, DatabaseClient>()(
   "@effect-bun-starter/database/Database"
 ) {
-  /** Drizzle over `DATABASE_URL`. */
-  static readonly layer = Layer.effect(
+  /** Drizzle over the Postgres client supplied by the host. */
+  static readonly layerClient = Layer.effect(
     Database,
     PgDrizzle.make().pipe(Effect.provide(PgDrizzle.DefaultServices))
-  ).pipe(Layer.provide(pgClientLayer));
+  );
+
+  /** Direct connections for scripts and tests. */
+  static readonly layer = Database.layerClient.pipe(
+    Layer.provide(pgClientLayer)
+  );
 }
 
 type QueryFailure = { readonly cause?: unknown };
 
-const sqlErrorOf = ({ cause }: QueryFailure) => {
+const sqlErrorOf = (error: QueryFailure) => {
+  if (SqlError.isSqlError(error)) return Option.some(error);
+  const { cause } = error;
   if (!Cause.isCause(cause)) return Option.none<SqlError.SqlError>();
   return Cause.findErrorOption(cause).pipe(Option.filter(SqlError.isSqlError));
 };

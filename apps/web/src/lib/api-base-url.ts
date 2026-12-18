@@ -1,7 +1,6 @@
 import { Config, ConfigProvider, Effect } from "effect";
 
-const apiBaseUrlConfig = Config.String("VITE_API_URL").pipe(
-  Config.withDefault("http://localhost:3002"),
+const apiBaseUrlConfig = Config.NonEmptyString("VITE_API_URL").pipe(
   Config.map((url) => url.replace(/\/+$/u, ""))
 );
 

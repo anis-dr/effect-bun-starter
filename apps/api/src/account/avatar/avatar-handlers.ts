@@ -3,8 +3,11 @@ import {
   AccountUnavailable,
   Api,
   CurrentAccount,
+  ImageTooLarge,
+  UnsupportedImage,
 } from "@effect-bun-starter/domain";
-import { Effect, FileSystem, Option } from "effect";
+import { Effect, Match, Option, Stream } from "effect";
+import { Multipart } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { unavailable } from "../../dependency-failure.js";
@@ -87,6 +90,42 @@ const replaceAvatar = Effect.fn("AccountAvatar.replace")(function* (
   );
 });
 
+const missingImage = () =>
+  new UnsupportedImage({ message: "Send one image file" });
+
+function readPart(
+  part: Multipart.Part
+): Effect.Effect<Uint8Array, Multipart.MultipartError | UnsupportedImage> {
+  if (Multipart.isFile(part) && part.key === "image") return part.contentEffect;
+  return Effect.fail(missingImage());
+}
+const multipartFailure = (error: Multipart.MultipartError) =>
+  Effect.fail(
+    Match.value(error.reason).pipe(
+      Match.tag(
+        "BodyTooLarge",
+        "FileTooLarge",
+        "FieldTooLarge",
+        () => new ImageTooLarge({ message: "The image is too large" })
+      ),
+      Match.orElse(missingImage)
+    )
+  );
+
+/** Consume the complete, bounded multipart stream before writing to R2. */
+const readImage = Effect.fn("AccountAvatar.readImage")(function* (
+  parts: Stream.Stream<Multipart.Part, Multipart.MultipartError>
+) {
+  const [bytes] = yield* parts.pipe(
+    Stream.mapEffect(readPart),
+    Stream.runCollect,
+    Effect.catchTag("MultipartError", multipartFailure)
+  );
+  return yield* Option.fromUndefinedOr(bytes).pipe(
+    Effect.fromOption(missingImage)
+  );
+});
+
 export const accountAvatarLayer = HttpApiBuilder.group(
   Api,
   "accountAvatar",
@@ -95,13 +134,10 @@ export const accountAvatarLayer = HttpApiBuilder.group(
       .handle("set", ({ payload }) =>
         Effect.gen(function* setAvatar() {
           const storage = yield* FileStorage;
-          const fs = yield* FileSystem.FileSystem;
-          const bytes = yield* fs
-            .readFile(payload.image.path)
-            .pipe(Effect.catch(unavailable("AccountAvatar.read", failure)));
+          const bytes = yield* readImage(payload);
           // Until the update links the new image, `storeImage` removes its
           // bytes on any failure or interruption.
-          // ponytail: the URL is written once; rewrite `user.image` if UPLOADS_URL ever moves.
+          // ponytail: the URL is written once; rewrite `user.image` if the API domain ever moves.
           const image = yield* storeImage(bytes, avatarWidths, (stored) =>
             Effect.succeed(storage.url(stored.largestKey)).pipe(
               Effect.tap((url) =>
@@ -109,10 +145,10 @@ export const accountAvatarLayer = HttpApiBuilder.group(
               )
             )
           ).pipe(
-            Effect.catchTag(
-              "FileStorageError",
-              unavailable("AccountAvatar.store", failure)
-            )
+            Effect.catchTags({
+              ImageServiceError: unavailable("ImageProcessor.process", failure),
+              FileStorageError: unavailable("AccountAvatar.store", failure),
+            })
           );
           return { image };
         }).pipe(Effect.withSpan("AccountAvatar.set"))

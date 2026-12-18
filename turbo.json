@@ -2,25 +2,10 @@
   "$schema": "https://v2-10-12.turborepo.dev/schema.json",
   "ui": "tui",
   "globalEnv": ["VITE_*"],
-  "globalPassThroughEnv": ["OTEL_*"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [
-        "dist/**",
-        ".next/**",
-        "!.next/cache/**",
-        ".output/**",
-        ".tsbuild/**"
-      ]
-    },
-    "@effect-bun-starter/api#dev": {
-      "cache": false,
-      "persistent": true
-    },
-    "@effect-bun-starter/web#dev": {
-      "cache": false,
-      "persistent": true
+      "outputs": ["dist/**", ".tsbuild/**"]
     },
     "//#format": {},
     "//#format:fix": {
@@ -32,7 +17,9 @@
     },
     "test": {
       "dependsOn": ["^typecheck"],
-      "outputs": []
+      "outputs": [],
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL"]
     },
     "typecheck": {
       "dependsOn": ["^build"],
@@ -53,6 +40,9 @@
     "@effect-bun-starter/email#typecheck": {
       "dependsOn": ["^build", "build"],
       "outputs": ["*.tsbuildinfo", ".tsbuild/**"]
+    },
+    "//#typecheck:alchemy": {
+      "dependsOn": ["@effect-bun-starter/api#typecheck"]
     }
   }
 }

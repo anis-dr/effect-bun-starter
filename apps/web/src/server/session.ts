@@ -6,6 +6,7 @@ import { FetchHttpClient, HttpClient } from "effect/http";
 import { apiBaseUrl } from "#lib/api-base-url";
 import { type Session, User } from "#lib/session-state";
 
+import { runServerRequest } from "./request-context.server";
 import { api, withCookie } from "./server-api";
 
 // Better Auth's get-session body: the session and its user, or null.
@@ -49,5 +50,5 @@ const readSession = Effect.all([readUser, readRole], {
 );
 
 export const getSession = createServerFn().handler(() =>
-  Effect.runPromise(readSession)
+  runServerRequest(readSession)
 );

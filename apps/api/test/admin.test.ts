@@ -1,4 +1,10 @@
-import { Database, inArray, stores, user } from "@effect-bun-starter/database";
+import {
+  admins,
+  Database,
+  inArray,
+  stores,
+  user,
+} from "@effect-bun-starter/database";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Layer, Option, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -126,6 +132,30 @@ layer(Layer.merge(TestApp.layer, Database.layer), {
     })
   );
 
+  it.effect("withholds an appointment while the address is unverified", () =>
+    Effect.gen(function* () {
+      const [email = ""] = yield* testEmails(["unverified"]);
+      const account = yield* signUp(email);
+      const db = yield* Database;
+      yield* db.insert(admins).values({ userId: account.userId });
+      const session = yield* call("GET", "/admin/session", account.cookie);
+      assert.deepStrictEqual(yield* decodeJson(RoleResponse, session), {
+        role: "member",
+      });
+      assert.deepStrictEqual(
+        yield* refusal(
+          yield* call(
+            "POST",
+            "/stores",
+            account.cookie,
+            Option.some({ name: "Refused store" })
+          )
+        ),
+        [403, "Forbidden"]
+      );
+    })
+  );
+
   it.effect(
     "makes the SUPERADMIN_EMAIL account superadmin only once it proves the address",
     () =>
@@ -166,6 +196,13 @@ layer(Layer.merge(TestApp.layer, Database.layer), {
         yield* removeStoresNamed([storeName]);
         const superadmin = yield* signUp(testSuperadminEmail);
         yield* verifyEmail(testSuperadminEmail);
+        const self = yield* call(
+          "POST",
+          "/admin/admins",
+          superadmin.cookie,
+          Option.some({ email: testSuperadminEmail })
+        );
+        assert.deepStrictEqual(yield* refusal(self), [403, "Forbidden"]);
         const candidate = yield* signUp(candidateEmail);
         const expectedAdmin = {
           email: candidateEmail,

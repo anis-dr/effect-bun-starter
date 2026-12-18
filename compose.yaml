@@ -10,7 +10,7 @@ services:
   database:
     image: postgres:18
     ports:
-      - "5437:5432"
+      - "127.0.0.1:5437:5432"
     environment:
       POSTGRES_DB: effect_bun_starter
       POSTGRES_USER: postgres
@@ -23,14 +23,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
-  # Local inbox for password-reset and other account email: SMTP on 1025,
-  # web UI on http://localhost:8025.
-  mail:
-    image: axllent/mailpit:v1.29
-    ports:
-      - "1025:1025"
-      - "8025:8025"
 
 volumes:
   database-data:
