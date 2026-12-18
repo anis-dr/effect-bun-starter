@@ -8,6 +8,7 @@ import {
 } from "@opentelemetry/sdk-logs";
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace-base";
 import { Config, ConfigProvider, Effect, Layer, Redacted } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { HttpEffect, HttpRouter } from "effect/http";
 import { HttpApiError } from "effect/http-api";
 
@@ -16,7 +17,9 @@ import { encodeJson, signUp, TestApp, testAppLayer } from "./test-app.js";
 
 // PostgreSQL settings apply only to this app's connections, even when
 // another test is reading or writing the same tables.
-const observe = Effect.fn("TelemetryTest.observe")(function* (options = "") {
+const observe = Effect.fn("TelemetryTest.observe")(function* (
+  options: string = ""
+) {
   const url = new URL(Redacted.value(yield* Config.Redacted("DATABASE_URL")));
   if (options) url.searchParams.set("options", options);
   const logs = new InMemoryLogRecordExporter();
@@ -162,7 +165,7 @@ layer(Layer.merge(Database.layer, TestApp.layer), {
     () =>
       Effect.gen(function* () {
         const db = yield* Database;
-        const email = `private-${globalThis.crypto.randomUUID()}@example.com`;
+        const email = `private-${SecureRandom.uuidV4Unsafe()}@example.com`;
         yield* Effect.addFinalizer(() =>
           Effect.orDie(db.delete(user).where(eq(user.email, email)))
         );
