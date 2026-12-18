@@ -17,7 +17,7 @@ export const getRouter = () => {
     parseSearch: (search) => Object.fromEntries(new URLSearchParams(search)),
     routeTree,
     scrollRestoration: true,
-    stringifySearch: stringifySearchWith((value) => value),
+    stringifySearch: stringifySearchWith(String),
   });
 
   // A client navigation that took focus with it (a form submit, a link that

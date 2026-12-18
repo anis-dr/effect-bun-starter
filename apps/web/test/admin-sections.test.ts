@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StoreNameTaken } from "@effect-bun-starter/domain";
 import { assert, it } from "@effect/vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { Effect } from "effect";
@@ -30,10 +31,9 @@ it.effect("says on the name field that a store already has the name", () =>
   Effect.gen(function* () {
     yield* renderPage(createElement(CreateStore, { copy: messages.fr }), {
       "POST /stores": () =>
-        Response.json(
-          { _tag: "StoreNameTaken", message: "Store name taken" },
-          { status: 409 }
-        ),
+        Response.json(new StoreNameTaken({ message: "Store name taken" }), {
+          status: 409,
+        }),
     });
 
     yield* submitted("Nom", "Café", "Une boutique porte déjà ce nom.");

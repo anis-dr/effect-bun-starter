@@ -152,9 +152,8 @@ export const AvatarPicker = ({
                 fileInput.current = Option.fromNullishOr(input);
               }}
               {...pickerStatus}
-              // Never holds a file: the avatar beside it shows the saved
-              // photo.
-              value={Option.getOrNull(Option.none<File>())}
+              // oxlint-disable-next-line effect/noNullish -- Astryx requires null to clear the controlled file input after selection.
+              value={null}
               width="100%"
             />
             {Option.getOrNull(

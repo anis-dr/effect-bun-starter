@@ -2,6 +2,7 @@ import { Database, inArray, stores } from "@effect-bun-starter/database";
 import { StoreId } from "@effect-bun-starter/domain";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Layer, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import { TestApp, decodeJson } from "./test-app.js";
 
@@ -19,7 +20,7 @@ const insertStores = Effect.fn("StoresTest.insertStores")(function* (
   names: readonly string[]
 ) {
   const db = yield* Database;
-  const token = globalThis.crypto.randomUUID().slice(0, 8);
+  const token = SecureRandom.uuidV4Unsafe().slice(0, 8);
   const inserted = yield* db
     .insert(stores)
     .values(names.map((name) => ({ name: `${name} ${token}` })))

@@ -121,6 +121,8 @@ Run these commands from the repository root:
 | `bun --filter @effect-bun-starter/database db:studio` | Open Drizzle Studio |
 | `bun run typecheck` | Typecheck source and tests across workspaces |
 | `bun run test` | Run all workspace tests |
+| `bun run architecture` | Check import cycles and workspace boundaries with Fallow |
+| `bun run test:quality` | Exercise the lint and architecture gates on isolated fixtures |
 | `bun run lint` | Check type-aware lint rules and formatting through Ultracite |
 | `bun run format` | Check formatting through Oxfmt |
 | `bun run build` | Build the API and web applications |
@@ -199,9 +201,13 @@ bun install --frozen-lockfile
 bun run typecheck
 bun run test
 bun run lint
+bun run architecture
+bun run test:quality
 bun run format
 bun run build
 ```
+
+Fallow checks the whole workspace. Web code can import domain contracts. Database code can also import the domain, and auth owns its dependency on the database. The reverse import would recreate a cycle. Update the zones in [`.fallowrc.jsonc`](.fallowrc.jsonc) when adding a workspace.
 
 API, database, and auth tests require the configured PostgreSQL instance, migrated. Start it with `bun run db:up` first.
 
