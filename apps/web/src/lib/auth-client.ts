@@ -2,8 +2,9 @@ import { createAuthClient } from "better-auth/react";
 import { Cause, Effect, Option, Schema } from "effect";
 import { Atom } from "effect/reactivity";
 
-import type { Copy } from "../i18n";
-import { apiBaseUrl } from "./api-client";
+import { type Locale, m } from "#lib/i18n";
+
+import { apiBaseUrl } from "./api-base-url";
 
 export const authClient = createAuthClient({
   basePath: "/api/auth",
@@ -26,7 +27,7 @@ const RefusalCode = Schema.Literals([
 type RefusalCode = typeof RefusalCode.Type;
 
 /**
- * Better Auth refusals a person can act on, and the copy that says so. The
+ * Better Auth refusals a person can act on, and the message that says so. The
  * API's own `message` is English, so pages never show it; any other failure
  * falls back to the page's generic line.
  */
@@ -39,7 +40,7 @@ const refusalCopy = {
   TOO_MANY_REQUESTS: "authTooManyAttempts",
   USER_ALREADY_EXISTS: "authAccountExists",
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "authAccountExists",
-} satisfies Record<RefusalCode, keyof Copy>;
+} satisfies Record<RefusalCode, keyof typeof m>;
 
 /** A Better Auth request that failed, with the refusal's code when it is one
  * the pages explain. */
@@ -80,7 +81,7 @@ export const authCall = <A>(call: () => Promise<A>) =>
 /** What to tell the person, in the page's language: the refusal's own line
  * when the pages explain it, else `fallback`. */
 export const authFailureMessage = (
-  copy: Copy,
+  locale: Locale,
   cause: Cause.Cause<AuthError>,
   fallback: string
 ): string =>
@@ -88,7 +89,7 @@ export const authFailureMessage = (
     Option.flatMap((failure) => failure.code),
     Option.match({
       onNone: () => fallback,
-      onSome: (code) => copy[refusalCopy[code]],
+      onSome: (code) => m[refusalCopy[code]]({}, { locale }),
     })
   );
 

@@ -7,25 +7,26 @@ import { Spinner } from "@astryxdesign/core/Spinner";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import type { AdminResponse } from "@effect-bun-starter/domain";
+import {
+  type AdminResponse,
+  AppointAdminRequest,
+  CreateStoreRequest,
+} from "@effect-bun-starter/domain";
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useForm } from "@tanstack/react-form";
-import { Cause, Effect, Exit, Match, Option, Schema } from "effect";
+import { Cause, Effect, Exit, Match, Option } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { type ReactNode, useMemo, useRef } from "react";
+import type { ReactNode } from "react";
 
 import { focusedMessage, focusOnMount } from "#components/split-screen";
-import { emailField } from "#lib/account-fields";
 import { ApiClient } from "#lib/api-client";
 import {
-  afterBlurOrSubmit,
   fieldStatusProps,
-  focusFirstInvalid,
   inputAttributes,
-  schemaValidator,
+  submitForm,
+  useFormValidation,
 } from "#lib/form";
-
-import { type Copy, fill } from "../i18n";
+import { type Locale, m } from "#lib/i18n";
 
 type Admin = typeof AdminResponse.Type;
 
@@ -46,38 +47,22 @@ const NoticeBanner = ({ notice }: { readonly notice: Notice }) => (
   />
 );
 
-/** A submitted form: waits for the call, then moves focus to the field the
- * API refused, if any. */
-const submitThen = <A,>(
-  submit: () => Promise<A>,
-  form: Option.Option<HTMLFormElement>
-) =>
-  void Effect.promise(submit).pipe(
-    Effect.map(() => focusFirstInvalid(form)),
-    Effect.runPromise
-  );
-
 const createStoreAtom = ApiClient.mutation("adminStores", "create");
 const storeNoticeAtom = Atom.make(Option.none<Notice>());
 
-const storeForm = (copy: Copy) =>
-  Schema.Struct({
-    name: Schema.Trim.check(
-      Schema.isNonEmpty({ message: copy.storeNameRequired }),
-      Schema.isMaxLength(80, { message: copy.storeNameTooLong })
-    ),
-  });
-
 /** Create a store. A taken name is the name field's error; another failure
  * or the new store is a banner that takes focus. */
-export const CreateStore = ({ copy }: { readonly copy: Copy }) => {
+export const CreateStore = ({ locale }: { readonly locale: Locale }) => {
   const create = useAtomSet(createStoreAtom, { mode: "promiseExit" });
   const [notice, setNotice] = useAtom(storeNoticeAtom);
-  const formElement = useRef(Option.none<HTMLFormElement>());
-  const validators = useMemo(() => [schemaValidator(storeForm(copy))], [copy]);
+  const { errorVisibility, validators } = useFormValidation(
+    CreateStoreRequest,
+    locale
+  );
   const form = useForm({
     defaultValues: { name: "" },
-    errorVisibility: afterBlurOrSubmit,
+    errorVisibility,
+    validators,
     onSubmit: ({ createValidationError, formApi, schemaOutputs: [store] }) =>
       Effect.runPromise(
         Effect.promise(() => create({ payload: store })).pipe(
@@ -94,7 +79,7 @@ export const CreateStore = ({ copy }: { readonly copy: Copy }) => {
                       setNotice(
                         Option.some({
                           status: "error",
-                          title: copy.storeCreateFailed,
+                          title: m.storeCreateFailed({}, { locale }),
                         })
                       );
                       return Option.none();
@@ -102,7 +87,7 @@ export const CreateStore = ({ copy }: { readonly copy: Copy }) => {
                     onSome: () =>
                       Option.some(
                         createValidationError({
-                          fields: { name: copy.storeNameTaken },
+                          fields: { name: m.storeNameTaken({}, { locale }) },
                         })
                       ),
                   }
@@ -112,7 +97,7 @@ export const CreateStore = ({ copy }: { readonly copy: Copy }) => {
                 setNotice(
                   Option.some({
                     status: "success",
-                    title: fill(copy.storeCreated, { name: created.name }),
+                    title: m.storeCreated({ name: created.name }, { locale }),
                   })
                 );
                 return Option.none();
@@ -122,29 +107,23 @@ export const CreateStore = ({ copy }: { readonly copy: Copy }) => {
           Effect.map(Option.getOrUndefined)
         )
       ),
-    onSubmitInvalid: () => focusFirstInvalid(formElement.current),
-    validators,
   });
 
   return (
     <VStack gap={4}>
-      <Heading level={2}>{copy.createStore}</Heading>
+      <Heading level={2}>{m.createStore({}, { locale })}</Heading>
       {Option.getOrNull(
         Option.map(notice, (shown) => (
           <NoticeBanner key={shown.title} notice={shown} />
         ))
       )}
       <form
+        aria-label={m.createStore({}, { locale })}
         method="post"
         noValidate
         onSubmit={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
           setNotice(Option.none());
-          submitThen(() => form.handleSubmit(), formElement.current);
-        }}
-        ref={(element) => {
-          formElement.current = Option.fromNullishOr(element);
+          submitForm(event, () => form.handleSubmit());
         }}
       >
         <VStack align="start" gap={4}>
@@ -152,10 +131,10 @@ export const CreateStore = ({ copy }: { readonly copy: Copy }) => {
             {(field) => (
               <TextInput
                 htmlName={field.name}
-                label={copy.storeName}
+                label={m.storeName({}, { locale })}
                 onBlur={field.handleBlur}
                 onChange={(value) => field.handleChange(value)}
-                placeholder={copy.searchPlaceholder}
+                placeholder={m.searchPlaceholder({}, { locale })}
                 ref={inputAttributes({
                   autocomplete: "off",
                   dir: "auto",
@@ -172,7 +151,7 @@ export const CreateStore = ({ copy }: { readonly copy: Copy }) => {
             {(isSubmitting) => (
               <Button
                 isLoading={isSubmitting}
-                label={copy.createStoreAction}
+                label={m.createStoreAction({}, { locale })}
                 type="submit"
                 variant="primary"
               />
@@ -191,13 +170,15 @@ const appointAtom = ApiClient.mutation("adminAdmins", "appoint");
 
 /** The email field's message for a refusal about the account it names. */
 const appointRefusal = (
-  copy: Copy,
+  locale: Locale,
   cause: Cause.Cause<{ readonly _tag: string }>
 ) =>
   Option.flatMap(Cause.findErrorOption(cause), (failure) =>
     Match.value(failure).pipe(
-      Match.tag("AccountNotFound", () => copy.appointNotFound),
-      Match.tag("AccountNotVerified", () => copy.appointNotVerified),
+      Match.tag("AccountNotFound", () => m.appointNotFound({}, { locale })),
+      Match.tag("AccountNotVerified", () =>
+        m.appointNotVerified({}, { locale })
+      ),
       Match.option
     )
   );
@@ -208,21 +189,19 @@ const adminsNoticeAtom = Atom.make(Option.none<Notice>());
 const removingAtom = Atom.make(Option.none<Admin>());
 const isConfirmingAtom = Atom.make(false);
 
-const appointForm = (copy: Copy) => Schema.Struct({ email: emailField(copy) });
-
 /** Appoint an admin by email. An email with no account is the field's
  * error; the appointed admin is a banner that takes focus. */
-const AppointAdmin = ({ copy }: { readonly copy: Copy }) => {
+const AppointAdmin = ({ locale }: { readonly locale: Locale }) => {
   const appoint = useAtomSet(appointAtom, { mode: "promiseExit" });
   const setNotice = useAtomSet(adminsNoticeAtom);
-  const formElement = useRef(Option.none<HTMLFormElement>());
-  const validators = useMemo(
-    () => [schemaValidator(appointForm(copy))],
-    [copy]
+  const { errorVisibility, validators } = useFormValidation(
+    AppointAdminRequest,
+    locale
   );
   const form = useForm({
     defaultValues: { email: "" },
-    errorVisibility: afterBlurOrSubmit,
+    errorVisibility,
+    validators,
     onSubmit: ({ createValidationError, formApi, schemaOutputs: [request] }) =>
       Effect.runPromise(
         Effect.promise(() =>
@@ -231,12 +210,12 @@ const AppointAdmin = ({ copy }: { readonly copy: Copy }) => {
           Effect.map((exit) =>
             Exit.match(exit, {
               onFailure: (cause) =>
-                Option.match(appointRefusal(copy, cause), {
+                Option.match(appointRefusal(locale, cause), {
                   onNone: () => {
                     setNotice(
                       Option.some({
                         status: "error",
-                        title: copy.appointFailed,
+                        title: m.appointFailed({}, { locale }),
                       })
                     );
                     return Option.none();
@@ -251,7 +230,7 @@ const AppointAdmin = ({ copy }: { readonly copy: Copy }) => {
                 setNotice(
                   Option.some({
                     status: "success",
-                    title: fill(copy.appointed, { name: admin.name }),
+                    title: m.appointed({ name: admin.name }, { locale }),
                   })
                 );
                 return Option.none();
@@ -261,38 +240,33 @@ const AppointAdmin = ({ copy }: { readonly copy: Copy }) => {
           Effect.map(Option.getOrUndefined)
         )
       ),
-    onSubmitInvalid: () => focusFirstInvalid(formElement.current),
-    validators,
   });
 
   return (
     <form
+      aria-label={m.appointAction({}, { locale })}
       method="post"
       noValidate
       onSubmit={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
         setNotice(Option.none());
-        submitThen(() => form.handleSubmit(), formElement.current);
-      }}
-      ref={(element) => {
-        formElement.current = Option.fromNullishOr(element);
+        submitForm(event, () => form.handleSubmit());
       }}
     >
       <VStack align="start" gap={4}>
         <form.Field name="email">
           {(field) => (
             <TextInput
-              description={copy.appointEmailHint}
+              description={m.appointEmailHint({}, { locale })}
               htmlName={field.name}
-              label={copy.appointEmail}
+              label={m.appointEmail({}, { locale })}
               onBlur={field.handleBlur}
               onChange={(value) => field.handleChange(value)}
-              placeholder={copy.emailPlaceholder}
+              placeholder={m.emailPlaceholder({}, { locale })}
               // Someone else's address: typed left to right, never
               // autofilled with the admin's own or corrected.
               ref={inputAttributes({
                 autocapitalize: "none",
+                autocorrect: "off",
                 autocomplete: "off",
                 dir: "ltr",
                 enterkeyhint: "send",
@@ -310,7 +284,7 @@ const AppointAdmin = ({ copy }: { readonly copy: Copy }) => {
           {(isSubmitting) => (
             <Button
               isLoading={isSubmitting}
-              label={copy.appointAction}
+              label={m.appointAction({}, { locale })}
               type="submit"
               variant="primary"
             />
@@ -323,7 +297,7 @@ const AppointAdmin = ({ copy }: { readonly copy: Copy }) => {
 
 /** Confirms a removal. On success it closes, and the notice banner takes
  * focus from the row's button, which leaves with the row. */
-const RemoveAdminDialog = ({ copy }: { readonly copy: Copy }) => {
+const RemoveAdminDialog = ({ locale }: { readonly locale: Locale }) => {
   const removing = useAtomValue(removingAtom);
   const [isOpen, setIsOpen] = useAtom(isConfirmingAtom);
   const [result, remove] = useAtom(removeAdminAtom, { mode: "promiseExit" });
@@ -343,11 +317,11 @@ const RemoveAdminDialog = ({ copy }: { readonly copy: Copy }) => {
             Exit.match(exit, {
               onFailure: (): Notice => ({
                 status: "error",
-                title: copy.removeFailed,
+                title: m.removeFailed({}, { locale }),
               }),
               onSuccess: (): Notice => ({
                 status: "success",
-                title: fill(copy.removed, { name: admin.name }),
+                title: m.removed({ name: admin.name }, { locale }),
               }),
             })
           )
@@ -358,24 +332,24 @@ const RemoveAdminDialog = ({ copy }: { readonly copy: Copy }) => {
 
   return (
     <AlertDialog
-      actionLabel={copy.removeAdminAction}
-      cancelLabel={copy.cancel}
-      description={copy.removeAdminDescription}
+      actionLabel={m.removeAdminAction({}, { locale })}
+      cancelLabel={m.cancel({}, { locale })}
+      description={m.removeAdminDescription({}, { locale })}
       isActionLoading={result.waiting}
       isOpen={isOpen}
       onAction={() => Option.map(removing, confirm)}
       onOpenChange={setIsOpen}
-      title={fill(copy.removeAdminTitle, { name })}
+      title={m.removeAdminTitle({ name }, { locale })}
     />
   );
 };
 
 const AdminRow = ({
   admin,
-  copy,
+  locale,
 }: {
   readonly admin: Admin;
-  readonly copy: Copy;
+  readonly locale: Locale;
 }) => {
   const setRemoving = useAtomSet(removingAtom);
   const setConfirming = useAtomSet(isConfirmingAtom);
@@ -385,7 +359,7 @@ const AdminRow = ({
       description={admin.email}
       endContent={
         <Button
-          label={fill(copy.removeAdminLabel, { name: admin.name })}
+          label={m.removeAdminLabel({ name: admin.name }, { locale })}
           onClick={() => {
             setNotice(Option.none());
             setRemoving(Option.some(admin));
@@ -394,7 +368,7 @@ const AdminRow = ({
           size="sm"
           variant="secondary"
         >
-          {copy.removeAdmin}
+          {m.removeAdmin({}, { locale })}
         </Button>
       }
       label={admin.name}
@@ -404,23 +378,23 @@ const AdminRow = ({
 
 const AdminList = ({
   admins,
-  copy,
+  locale,
 }: {
   readonly admins: ReadonlyArray<Admin>;
-  readonly copy: Copy;
+  readonly locale: Locale;
 }) =>
   Option.match(
     Option.liftPredicate(admins, (rows) => rows.length > 0),
     {
       onNone: () => (
         <Text as="p" color="secondary">
-          {copy.adminsEmpty}
+          {m.adminsEmpty({}, { locale })}
         </Text>
       ),
       onSome: (rows) => (
         <List hasDividers>
           {rows.map((admin) => (
-            <AdminRow admin={admin} copy={copy} key={admin.userId} />
+            <AdminRow admin={admin} locale={locale} key={admin.userId} />
           ))}
         </List>
       ),
@@ -429,21 +403,23 @@ const AdminList = ({
 
 /** The superadmin's section: the appointed admins, appoint by email, remove
  * with confirmation. */
-export const Admins = ({ copy }: { readonly copy: Copy }) => {
+export const Admins = ({ locale }: { readonly locale: Locale }) => {
   const admins = useAtomValue(adminsAtom);
   const notice = useAtomValue(adminsNoticeAtom);
   const list: ReactNode = AsyncResult.builder(admins)
     .onInitial(() => <Spinner />)
-    .onFailure(() => <Banner status="error" title={copy.adminsUnavailable} />)
-    .onSuccess((appointed) => <AdminList admins={appointed} copy={copy} />)
+    .onFailure(() => (
+      <Banner status="error" title={m.adminsUnavailable({}, { locale })} />
+    ))
+    .onSuccess((appointed) => <AdminList admins={appointed} locale={locale} />)
     .render();
 
   return (
     <VStack gap={4}>
       <VStack gap={2}>
-        <Heading level={2}>{copy.admins}</Heading>
+        <Heading level={2}>{m.admins({}, { locale })}</Heading>
         <Text as="p" color="secondary" textWrap="pretty">
-          {copy.adminsLead}
+          {m.adminsLead({}, { locale })}
         </Text>
       </VStack>
       {Option.getOrNull(
@@ -451,9 +427,9 @@ export const Admins = ({ copy }: { readonly copy: Copy }) => {
           <NoticeBanner key={shown.title} notice={shown} />
         ))
       )}
-      <AppointAdmin copy={copy} />
+      <AppointAdmin locale={locale} />
       {list}
-      <RemoveAdminDialog copy={copy} />
+      <RemoveAdminDialog locale={locale} />
     </VStack>
   );
 };

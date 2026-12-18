@@ -1,19 +1,9 @@
 import { Api } from "@effect-bun-starter/domain";
-import { Config, ConfigProvider, Effect, Layer } from "effect";
+import { Layer } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { AtomHttpApi } from "effect/reactivity";
 
-const apiBaseUrlConfig = Config.String("VITE_API_URL").pipe(
-  Config.withDefault("http://localhost:3002")
-);
-
-export const apiBaseUrl = Effect.runSync(
-  apiBaseUrlConfig.pipe(
-    Effect.provide(
-      ConfigProvider.layer(ConfigProvider.fromUnknown(import.meta.env))
-    )
-  )
-);
+import { apiBaseUrl } from "./api-base-url";
 
 const browserHttpClientLayer = FetchHttpClient.layer.pipe(
   Layer.provide(

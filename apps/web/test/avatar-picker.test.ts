@@ -4,8 +4,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { Effect } from "effect";
 import { createElement } from "react";
 
-import { AvatarPicker } from "../src/components/avatar-picker.js";
-import { messages } from "../src/i18n.js";
+import { AvatarPicker } from "../src/features/account/avatar-picker.js";
 import { describedAs, renderPage } from "./render.js";
 
 const hint = "JPEG, PNG or WebP, up to 5\u00a0MB.";
@@ -16,7 +15,7 @@ it.effect(
     Effect.gen(function* () {
       yield* renderPage(
         createElement(AvatarPicker, {
-          copy: messages.en,
+          locale: "en",
           user: {
             email: "ada@example.com",
             emailVerified: true,

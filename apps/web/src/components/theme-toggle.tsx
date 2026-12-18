@@ -7,14 +7,13 @@ import { Boolean, Effect, Option } from "effect";
 import { Atom } from "effect/reactivity";
 import { Moon, Sun } from "lucide-react";
 
+import { setThemeMode } from "#/server/theme";
+import { type Locale, m } from "#lib/i18n";
 import {
   type PinnedScheme,
   pinnedScheme,
-  setThemeMode,
   type ThemeMode,
 } from "#lib/theme-mode";
-
-import { type Locale, messages } from "../i18n";
 
 const light: PinnedScheme = "light";
 const dark: PinnedScheme = "dark";
@@ -66,7 +65,6 @@ const schemeStyles = stylex.create({
  * click does.
  */
 export const ThemeToggle = ({ locale }: { readonly locale: Locale }) => {
-  const copy = messages[locale];
   const loaded = useLoaderData({ from: "__root__" });
   const mode = Option.getOrElse(useAtomValue(chosenThemeAtom), () => loaded);
   const chooseTheme = useAtomSet(chooseThemeAtom);
@@ -99,15 +97,27 @@ export const ThemeToggle = ({ locale }: { readonly locale: Locale }) => {
   return Option.match(pinnedScheme(mode), {
     onNone: () => (
       <>
-        {button(light, dark, copy.themeUseDark, schemeStyles.whenLight, light)}
-        {button(dark, light, copy.themeUseLight, schemeStyles.whenDark, dark)}
+        {button(
+          light,
+          dark,
+          m.themeUseDark({}, { locale }),
+          schemeStyles.whenLight,
+          light
+        )}
+        {button(
+          dark,
+          light,
+          m.themeUseLight({}, { locale }),
+          schemeStyles.whenDark,
+          dark
+        )}
       </>
     ),
     onSome: (scheme) =>
       button(
         scheme,
         followSystem,
-        copy.themeMatchSystem,
+        m.themeMatchSystem({}, { locale }),
         [],
         Boolean.match(scheme === dark, {
           onFalse: () => dark,

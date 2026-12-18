@@ -11,3 +11,9 @@ dist-ssr
 .vinxi
 __unconfig*
 todos.json
+
+# Paraglide compiler output
+src/generated/
+project.inlang/*
+!project.inlang/settings.json
+!project.inlang/paraglide.config.ts

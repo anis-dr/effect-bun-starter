@@ -1,8 +1,10 @@
+import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import stylex from "@stylexjs/unplugin";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [
+    paraglideVitePlugin({ project: "./project.inlang" }),
     // Components call `stylex.create`, which only works compiled (ADR 0015).
     // Its dev-server hook starts a CSS-update interval that it clears only
     // when an HTTP server closes; Vitest's middleware-mode server has none, so

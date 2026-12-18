@@ -5,7 +5,7 @@ import { Effect, Option } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 
-import { apiBaseUrl } from "./api-client";
+import { apiBaseUrl } from "#lib/api-base-url";
 
 /**
  * Route data read on the server, so a refresh renders the real page instead

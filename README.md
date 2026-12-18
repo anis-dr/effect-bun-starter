@@ -64,7 +64,7 @@ Local services:
 - **Search:** typo- and accent-tolerant search with `pg_trgm` and `unaccent` (`GET /stores?q=`, [ADR 0017](docs/adr/0017-search-by-folded-trigram-similarity.md)).
 - **Typed IDs:** entity ids cross the API as prefixed TypeIDs (`store_…`) over UUIDv7 ([ADR 0013](docs/adr/0013-typed-prefixed-ids.md)).
 - **Rendering:** public pages render on the server with their data from the route loader; signed-in areas render in the browser ([ADR 0016](docs/adr/0016-render-by-audience.md)).
-- **Languages:** `/en` and `/fr` routes; `/` negotiates from the `locale` cookie, then Accept-Language; a language menu, `<html lang dir>`, hreflang and canonical links, and Astryx's own strings translated.
+- **Languages:** Paraglide messages for `/en` and `/fr`; `/` negotiates from the `locale` cookie, then Accept-Language; a language menu, `<html lang dir>`, hreflang and canonical links, and Astryx's own strings translated.
 - **Styling:** Astryx 0.6.3 with its neutral theme and the StyleX compiler for `xstyle`; the styling ladder and rem sizing are in [ADR 0015](docs/adr/0015-style-through-the-astryx-ladder.md). Two Astryx patches live in `patches/`.
 - **Theme:** light, dark or system, stored in a cookie and rendered on the server, so reloads don't flash.
 - **Forms:** TanStack Form with Effect Schema validation, errors after blur or submit, API refusals shown on their field, and focus moved to what needs attention.
@@ -127,6 +127,7 @@ Run these commands from the repository root:
 | `bun run lint` | Check type-aware lint rules and formatting through Ultracite |
 | `bun run format` | Check formatting through Oxfmt |
 | `bun run build` | Build the API and web applications |
+| `bun run --cwd apps/web i18n:check` | Compile the web catalogs and verify languages, message IDs and placeholders |
 | `bun run lint:fix` | Apply supported lint fixes |
 | `bun run format:fix` | Format the repository |
 | `scripts/stack.sh up <name>` | Start a throwaway API and web stack on its own database and free ports |
@@ -181,17 +182,17 @@ git grep -n -i -E 'effect-bun-starter|effect_bun_starter'
 
 Update package names, imports, TypeScript configuration references, telemetry service names, Docker configuration, environment examples, and the lockfile together. Then run `bun install` to regenerate workspace metadata and execute the full verification suite.
 
-Replace the Effect Bun Starter name in `apps/web/src/i18n.ts` (`appName`) and set `APP_NAME` for the emails.
-
-To add a language:
-
-1. `apps/web/src/i18n.ts`: add it to `locales` and to the `satisfies` tuple on the same line, then to `localeNames` and `messages`.
-2. `apps/web/src/astryx-messages.ts`: add the Astryx component strings.
-3. `packages/email/src/copy.ts`: add it to `EmailLocale` and `emailLocales`, and write its `emailCopy`.
-4. `packages/auth/src/link-locale.ts` reads the locale of a mailed link against `emailLocales`; add the new locale to the first case of `packages/auth/test/link-locale.test.ts` (the second case's `/de/` stands for a language the app lacks). A locale missing from `emailLocales` gets English mail.
-5. Check it end to end: request a password reset from `/<locale>/forgot-password`; the mail in Mailpit is in the new language and its link opens `/<locale>/reset-password`.
+Set `appName` in each `apps/web/messages/*.json` catalog and set `APP_NAME` for the emails.
 
 Delete or replace the example resource only after its replacement covers the same database, contract, API, and web boundaries you need.
+
+### To add a language
+
+1. Add the locale to `apps/web/project.inlang/settings.json` and its native name to `localeNames` in `apps/web/src/lib/i18n.ts`.
+2. Translate `apps/web/messages/en.json` into `apps/web/messages/<locale>.json`, keeping every key and named placeholder. Add the Astryx component strings to `apps/web/src/app/astryx-messages.ts`.
+3. Add the language to `EmailLocale`, `emailLocales` and `emailCopy` in `packages/email/src/copy.ts`.
+4. Extend the supported-language cases in `packages/auth/test/link-locale.test.ts`. The fallback case needs a language the app does not support.
+5. Run `bun run --cwd apps/web i18n:check` and `bun run typecheck`. Request a reset from `/<locale>/forgot-password` and confirm the message in Mailpit uses the new language and links to `/<locale>/reset-password`.
 
 ## Verify the project
 

@@ -1,9 +1,8 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { Option } from "effect";
 
-import { getSession } from "#lib/session-state";
-
-import { isLocale } from "../i18n";
+import { getSession } from "#/server/session";
+import { isLocale } from "#lib/i18n";
 
 // The one place a path's locale is parsed: pages read the typed
 // `locale` from the route context.

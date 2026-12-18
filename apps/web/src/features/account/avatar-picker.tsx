@@ -14,9 +14,8 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { useRef } from "react";
 
 import { ApiClient } from "#lib/api-client";
+import { type Locale, m } from "#lib/i18n";
 import type { SignedIn } from "#lib/session-state";
-
-import type { Copy } from "../i18n";
 
 /** Uploads `file` as the account's avatar. A file over the API's limit is
  * refused here with the API's own error, without sending it. */
@@ -35,16 +34,16 @@ const removeAvatarAtom = ApiClient.mutation("accountAvatar", "remove");
 
 /** Why the photo wasn't saved, in the page's language. */
 const uploadFailure = (
-  copy: Copy,
+  locale: Locale,
   cause: Cause.Cause<{ readonly _tag: string }>
 ) =>
   Option.match(Cause.findErrorOption(cause), {
-    onNone: () => copy.avatarFailed,
+    onNone: () => m.avatarFailed({}, { locale }),
     onSome: (failure) =>
       Match.value(failure).pipe(
-        Match.tag("ImageTooLarge", () => copy.imageTooLarge),
-        Match.tag("UnsupportedImage", () => copy.imageUnsupported),
-        Match.orElse(() => copy.avatarFailed)
+        Match.tag("ImageTooLarge", () => m.imageTooLarge({}, { locale })),
+        Match.tag("UnsupportedImage", () => m.imageUnsupported({}, { locale })),
+        Match.orElse(() => m.avatarFailed({}, { locale }))
       ),
   });
 
@@ -71,10 +70,10 @@ const outcome = <E,>(
 /** The account's photo: upload a new one or remove it. Either reads the
  * account again, so the header shows the change too. */
 export const AvatarPicker = ({
-  copy,
+  locale,
   user,
 }: {
-  readonly copy: Copy;
+  readonly locale: Locale;
   readonly user: SignedIn["user"];
 }) => {
   const router = useRouter();
@@ -85,11 +84,13 @@ export const AvatarPicker = ({
   // Each action resets the other, so at most one has an outcome to show.
   const pickerStatus = Option.match(
     Option.orElse(
-      outcome(uploadResult, copy.avatarSaved, (cause) =>
-        uploadFailure(copy, cause)
+      outcome(uploadResult, m.avatarSaved({}, { locale }), (cause) =>
+        uploadFailure(locale, cause)
       ),
       () =>
-        outcome(removeResult, copy.avatarRemoved, () => copy.avatarRemoveFailed)
+        outcome(removeResult, m.avatarRemoved({}, { locale }), () =>
+          m.avatarRemoveFailed({}, { locale })
+        )
     ),
     { onNone: () => ({}), onSome: (status) => ({ status }) }
   );
@@ -120,7 +121,7 @@ export const AvatarPicker = ({
 
   return (
     <VStack gap={4}>
-      <Heading level={2}>{copy.avatarHeading}</Heading>
+      <Heading level={2}>{m.avatarHeading({}, { locale })}</Heading>
       <HStack align="center" gap={6} wrap="wrap">
         <Avatar
           name={user.name}
@@ -135,9 +136,9 @@ export const AvatarPicker = ({
           <VStack align="start" gap={3}>
             <FileInput
               accept="image/jpeg,image/png,image/webp"
-              description={copy.avatarHint}
+              description={m.avatarHint({}, { locale })}
               isLoading={uploadResult.waiting}
-              label={copy.avatarUpload}
+              label={m.avatarUpload({}, { locale })}
               // Every selection clears the last outcome, so a file the
               // picker refuses (`null`) shows the picker's own error.
               onChange={(files) => {
@@ -160,7 +161,7 @@ export const AvatarPicker = ({
               Option.map(image, () => (
                 <Button
                   isLoading={removeResult.waiting}
-                  label={copy.avatarRemove}
+                  label={m.avatarRemove({}, { locale })}
                   onClick={() => {
                     upload(Atom.Reset);
                     remove({});

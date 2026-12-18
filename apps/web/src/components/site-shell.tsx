@@ -7,7 +7,8 @@ import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
 import { useRouteContext } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { type Locale, messages } from "../i18n";
+import { type Locale, m } from "#lib/i18n";
+
 import { AccountMenu } from "./account-menu";
 import { LanguageMenu } from "./language-menu";
 import { ThemeToggle } from "./theme-toggle";
@@ -21,7 +22,6 @@ export const SiteShell = ({
   readonly children: ReactNode;
   readonly locale: Locale;
 }) => {
-  const copy = messages[locale];
   return (
     <AppShell
       contentPadding={6}
@@ -37,9 +37,12 @@ export const SiteShell = ({
             </HStack>
           }
           heading={
-            <TopNavHeading heading={copy.appName} headingHref={`/${locale}`} />
+            <TopNavHeading
+              heading={m.appName({}, { locale })}
+              headingHref={`/${locale}`}
+            />
           }
-          label={copy.navigation}
+          label={m.navigation({}, { locale })}
         />
       }
     >
@@ -50,16 +53,19 @@ export const SiteShell = ({
 
 /** A missing page, inside the frame, with a way home. */
 export const NotFoundPage = ({ locale }: { readonly locale: Locale }) => {
-  const copy = messages[locale];
   return (
     <SiteShell locale={locale}>
       <EmptyState
         actions={
-          <Button href={`/${locale}`} label={copy.backHome} variant="primary" />
+          <Button
+            href={`/${locale}`}
+            label={m.backHome({}, { locale })}
+            variant="primary"
+          />
         }
-        description={copy.notFoundBody}
+        description={m.notFoundBody({}, { locale })}
         headingLevel={1}
-        title={copy.notFoundTitle}
+        title={m.notFoundTitle({}, { locale })}
       />
     </SiteShell>
   );

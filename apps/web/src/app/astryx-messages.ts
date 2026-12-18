@@ -1,10 +1,12 @@
 import type english from "@astryxdesign/core/locales/en.json";
 import { Record } from "effect";
 
+import type { Locale } from "#lib/i18n";
+
 // Astryx ships only English (`locales/en.json`). These are its French
 // strings, checked against every English key, for the root
 // `InternationalizationProvider` overrides. A new language adds its catalog
-// here beside the app's own strings in `i18n.ts`.
+// here beside the app's own strings in `messages/`.
 type AstryxKey = keyof typeof english extends `@astryx.${infer Key}`
   ? Key
   : never;
@@ -440,4 +442,4 @@ const namespaced = Record.mapKeys(
  * catalog. */
 export const astryxMessages = {
   fr: namespaced(french),
-};
+} satisfies Record<Exclude<Locale, "en">, Readonly<Record<string, string>>>;

@@ -1,13 +1,16 @@
 import { expect, it } from "@effect/vitest";
 import { Option } from "effect";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
+import { InvalidLink } from "../src/features/auth/reset-password-page.js";
+import { storeCount } from "../src/features/stores/store-count.js";
 import {
-  fillCount,
+  type Locale,
   localeCookieName,
-  messages,
   negotiateLocale,
   switchLocale,
-} from "../src/i18n.js";
+} from "../src/lib/i18n.js";
 
 const entryCases = [
   ["a saved French choice", Option.some("fr"), Option.some("en-GB"), "fr"],
@@ -44,16 +47,8 @@ it("switches the path and its ?redirect= into the chosen locale", () => {
   );
 });
 
-const storesFound = (locale: "en" | "fr", count: number) =>
-  fillCount(
-    locale,
-    count,
-    {
-      one: messages[locale].storesMatchOne,
-      other: messages[locale].storesMatchOther,
-    },
-    { q: "caf" }
-  );
+const storesFound = (locale: Locale, count: number) =>
+  storeCount(locale, count, Option.some("caf"));
 
 it("counts in the locale's plural form and digit grouping", () => {
   expect(storesFound("en", 1)).toBe("1 store matches “caf”");
@@ -64,4 +59,14 @@ it("counts in the locale's plural form and digit grouping", () => {
   expect(storesFound("fr", 1234)).toBe(
     "1\u202f234 boutiques correspondent à «\u00a0caf\u00a0»"
   );
+});
+
+it("uses the requested locale for server markup even when renders alternate", () => {
+  const render = (locale: Locale) =>
+    renderToStaticMarkup(
+      createElement(InvalidLink, { locale, replacesForm: false })
+    );
+  expect(render("fr")).toContain("Ce lien ne fonctionne plus");
+  expect(render("en")).toContain("This link no longer works");
+  expect(render("fr")).toContain('href="/fr/forgot-password"');
 });

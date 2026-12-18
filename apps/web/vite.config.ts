@@ -1,3 +1,4 @@
+import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import babel from "@rolldown/plugin-babel";
 import stylex from "@stylexjs/unplugin";
 import { devtools } from "@tanstack/devtools-vite";
@@ -9,9 +10,17 @@ import { defineConfig, type Plugin } from "vite";
 const config = defineConfig({
   optimizeDeps: { exclude: ["@opentelemetry/instrumentation-fetch"] },
   plugins: [
+    paraglideVitePlugin({ project: "./project.inlang" }),
     devtools(),
     nitro(),
-    tanstackStart({ client: { entry: "client.tsx" } }),
+    tanstackStart({
+      client: { entry: "app/client.tsx" },
+      router: {
+        entry: "app/router.tsx",
+        generatedRouteTree: "app/routeTree.gen.ts",
+      },
+      start: { entry: "app/start.ts" },
+    }),
     // Compiles the app's own `stylex.create` (ADR 0015, step 4). Astryx ships
     // precompiled with the default `x` class prefix, so ours use `p` (as
     // Astryx's example-nextjs-stylex does), and our rules sit in layers after

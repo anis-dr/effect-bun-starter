@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Effect } from "effect";
 
-import { getEntryLocale } from "#lib/locale-preference";
+import { getEntryLocale } from "#/server/locale-preference";
 
 // Only the locale-less entry negotiates; an explicit `/$locale` is never
 // overridden. The answer depends on the cookie and `Accept-Language`, so a

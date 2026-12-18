@@ -8,16 +8,16 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as LocaleRouteImport } from './routes/$locale'
-import { Route as LocaleIndexRouteImport } from './routes/$locale.index'
-import { Route as LocaleAccountRouteImport } from './routes/$locale.account'
-import { Route as LocaleAdminRouteImport } from './routes/$locale.admin'
-import { Route as LocaleForgotPasswordRouteImport } from './routes/$locale.forgot-password'
-import { Route as LocaleResetPasswordRouteImport } from './routes/$locale.reset-password'
-import { Route as LocaleSignInRouteImport } from './routes/$locale.sign-in'
-import { Route as ApiOtelV1TracesRouteImport } from './routes/api/otel/v1/traces'
+import { Route as rootRouteImport } from './../routes/__root'
+import { Route as IndexRouteImport } from './../routes/index'
+import { Route as LocaleRouteImport } from './../routes/$locale'
+import { Route as LocaleIndexRouteImport } from './../routes/$locale.index'
+import { Route as LocaleAccountRouteImport } from './../routes/$locale.account'
+import { Route as LocaleAdminRouteImport } from './../routes/$locale.admin'
+import { Route as LocaleForgotPasswordRouteImport } from './../routes/$locale.forgot-password'
+import { Route as LocaleResetPasswordRouteImport } from './../routes/$locale.reset-password'
+import { Route as LocaleSignInRouteImport } from './../routes/$locale.sign-in'
+import { Route as ApiOtelV1TracesRouteImport } from './../routes/api/otel/v1/traces'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',

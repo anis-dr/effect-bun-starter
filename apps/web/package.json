@@ -15,7 +15,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsr generate && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json"
+    "typecheck": "bun run i18n && tsr generate && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "i18n": "paraglide-js compile --project ./project.inlang",
+    "i18n:check": "vitest run test/catalogs.test.ts"
   },
   "dependencies": {
     "@astryxdesign/core": "0.6.3",
@@ -53,6 +55,8 @@
   "devDependencies": {
     "@effect-bun-starter/typescript-config": "workspace:*",
     "@effect/vitest": "catalog:",
+    "@inlang/paraglide-js": "3.5.1",
+    "@inlang/plugin-message-format": "4.6.4",
     "@rolldown/plugin-babel": "^0.2.4",
     "@stylexjs/unplugin": "0.19.1",
     "@tanstack/devtools-vite": "latest",

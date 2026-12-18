@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
+import { StoreName } from "../form-fields.js";
 import { Authentication } from "./authentication.js";
 import { Forbidden } from "./errors.js";
 import { StoreResponse, StoresUnavailable } from "./stores-contract.js";
@@ -11,7 +12,7 @@ export class StoreNameTaken extends Schema.TaggedError<StoreNameTaken>()(
 ) {}
 
 export const CreateStoreRequest = Schema.Struct({
-  name: Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(80)),
+  name: StoreName,
 });
 
 export const Group = HttpApiGroup.make("adminStores")

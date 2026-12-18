@@ -3,40 +3,69 @@ import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type { StyleXStyles } from "@stylexjs/stylex";
 import { createErrorVisibility, createValidator } from "@tanstack/react-form";
-import { Option, Schema } from "effect";
-import type { RefCallback } from "react";
+import { Effect, Option, Schema, SchemaIssue } from "effect";
+import { type RefCallback, type SubmitEvent, useMemo } from "react";
 
-/**
- * Validation timing for every form (web.dev forms guide): a field's error
- * appears once the user leaves it or tries to submit, then follows their
- * typing, so a correction clears it at once. A blocked submit moves focus to
- * the first field in error.
- */
+import { type Locale, m } from "#lib/i18n";
 
-/** The form's Effect Schema as a TanStack Form validator, run on every change
- * and blur (and on submit, where its decoded output is `schemaOutputs[0]`). */
-export const schemaValidator = <S extends Schema.Decoder<unknown>>(schema: S) =>
-  createValidator({ triggers: ["change", "blur"] })(
-    Schema.toStandardSchemaV1(schema)
-  );
-
-/** Form `errorVisibility`: hide a field's errors until it is left or the form is submitted. */
-export const afterBlurOrSubmit = createErrorVisibility(
+// Report errors after leaving a field or attempting submission, then
+// validate on change so a correction clears the message immediately.
+const errorVisibility = createErrorVisibility(
   ({ state, fieldState }) =>
     fieldState.meta.isBlurred || state.submissionAttempts > 0
 );
 
-/** Form `onSubmitInvalid`: focus the first control in error, in page order. */
-export function focusFirstInvalid(form: Option.Option<HTMLFormElement>): void {
-  Option.map(
-    Option.flatMap(form, (element) =>
-      Option.fromNullishOr(
-        element.querySelector<HTMLElement>('[aria-invalid="true"]')
-      )
-    ),
-    (control) => control.focus()
+/** The same codec decodes the form's schemaOutputs[0] and validates the API
+ * payload. Translate only failed checks, leaving the decoded value intact. */
+const formSchema = <S extends Schema.Decoder<unknown>>(
+  schema: S,
+  locale: Locale
+) =>
+  Schema.toStandardSchemaV1(schema, {
+    checkHook: (issue) =>
+      Option.match(
+        Option.fromUndefinedOr(issue.filter.annotations?.validationCode),
+        {
+          onNone: () => SchemaIssue.defaultCheckHook(issue),
+          onSome: (code) => m[code]({}, { locale }),
+        }
+      ),
+  });
+
+export const useFormValidation = <S extends Schema.Decoder<unknown>>(
+  schema: S,
+  locale: Locale
+) =>
+  useMemo(
+    () => ({
+      errorVisibility,
+      validators: [
+        createValidator({ triggers: ["change", "blur"] })(
+          formSchema(schema, locale)
+        ),
+      ],
+    }),
+    [schema, locale]
   );
-}
+
+/** Both local validation and an API field refusal update aria-invalid.
+ * Wait for React to render those errors before moving focus, in page order. */
+export const submitForm = <A>(
+  event: SubmitEvent<HTMLFormElement>,
+  submit: () => Promise<A>
+) => {
+  event.preventDefault();
+  event.stopPropagation();
+  const element = event.currentTarget;
+  void Effect.promise(submit).pipe(
+    Effect.map(() => {
+      requestAnimationFrame(() => {
+        element.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      });
+    }),
+    Effect.runPromise
+  );
+};
 
 // Astryx's error status swaps the control's shadow for `none`, so a focused
 // control in error loses the inner focus ring every other control has. Put it
