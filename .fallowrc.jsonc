@@ -1,0 +1,89 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "workspaces": { "patterns": ["apps/*", "packages/*"] },
+  "entry": [
+    "apps/web/src/{client,router,start}.{ts,tsx}",
+    "packages/database/drizzle-schema.ts",
+    "packages/database/scripts/*.ts",
+  ],
+  "rules": {
+    "circular-dependency": "error",
+    "re-export-cycle": "error",
+    "package-cycle": "error",
+    "boundary-violation": "error",
+  },
+  "boundaries": {
+    "coverage": {
+      "requireAllFiles": true,
+      "allowUnmatched": ["**/*.config.ts"],
+    },
+    "zones": [
+      { "name": "api", "patterns": ["apps/api/src/{api,main}.ts"] },
+      {
+        "name": "handlers",
+        "patterns": ["apps/api/src/{account,admin,public}/**"],
+      },
+      {
+        "name": "services",
+        "patterns": [
+          "apps/api/src/{authentication-middleware,file-storage,image-processor,uploaded-image}.ts",
+        ],
+      },
+      {
+        "name": "lib",
+        "patterns": [
+          "apps/web/src/lib/**",
+          "apps/web/src/i18n.ts",
+          "apps/web/src/theme/**",
+          "apps/web/src/*.css",
+        ],
+      },
+      {
+        "name": "web",
+        "patterns": [
+          "apps/web/src/routes/**",
+          "apps/web/src/{astryx-messages,client,instrumentation.client,instrumentation.server,router,routeTree.gen,start,tracing-middleware.server}.{ts,tsx}",
+        ],
+      },
+      { "name": "components", "patterns": ["apps/web/src/components/**"] },
+      { "name": "domain", "patterns": ["packages/domain/src/**"] },
+      { "name": "auth", "patterns": ["packages/auth/src/**"] },
+      {
+        "name": "database",
+        "patterns": [
+          "packages/database/src/**",
+          "packages/database/scripts/**",
+          "packages/database/drizzle*.ts",
+        ],
+      },
+      { "name": "email", "patterns": ["packages/email/src/**"] },
+      { "name": "tests", "patterns": ["apps/*/test/**", "packages/*/test/**"] },
+      { "name": "tools", "patterns": ["tools/**", "scripts/**"] },
+    ],
+    "rules": [
+      {
+        "from": "api",
+        "allow": [
+          "handlers",
+          "services",
+          "auth",
+          "database",
+          "domain",
+          "email",
+        ],
+      },
+      {
+        "from": "handlers",
+        "allow": ["services", "database", "domain", "auth", "email"],
+      },
+      { "from": "services", "allow": ["auth", "database", "domain", "email"] },
+      { "from": "web", "allow": ["components", "lib", "domain"] },
+      { "from": "components", "allow": ["lib", "domain"] },
+      { "from": "lib", "allow": ["domain"] },
+      { "from": "domain", "allow": [] },
+      { "from": "auth", "allow": ["database", "email"] },
+      { "from": "database", "allow": ["domain"] },
+      { "from": "email", "allow": [] },
+    ],
+  },
+}

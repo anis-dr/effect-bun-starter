@@ -1,6 +1,7 @@
 import { Database, inArray, stores, user } from "@effect-bun-starter/database";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Layer, Option, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import {
   TestApp,
@@ -55,7 +56,7 @@ const testEmails = Effect.fn("AdminTest.testEmails")(function* (
   names: readonly string[]
 ) {
   const db = yield* Database;
-  const token = globalThis.crypto.randomUUID().slice(0, 8);
+  const token = SecureRandom.uuidV4Unsafe().slice(0, 8);
   const emails = names.map((name) => `${name}-${token}@example.com`);
   const owned = [testSuperadminEmail, ...emails];
   const removeAccounts = db.delete(user).where(inArray(user.email, owned));

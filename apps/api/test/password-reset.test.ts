@@ -1,6 +1,7 @@
 import { Database, inArray, user } from "@effect-bun-starter/database";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import { TestApp, encodeJson, mailTo, signUp } from "./test-app.js";
 
@@ -31,7 +32,7 @@ layer(Layer.merge(TestApp.layer, Database.layer), {
       Effect.gen(function* () {
         const app = yield* TestApp;
         const db = yield* Database;
-        const email = `reset-${globalThis.crypto.randomUUID().slice(0, 8)}@example.com`;
+        const email = `reset-${SecureRandom.uuidV4Unsafe().slice(0, 8)}@example.com`;
         yield* Effect.addFinalizer(() =>
           Effect.orDie(db.delete(user).where(inArray(user.email, [email])))
         );

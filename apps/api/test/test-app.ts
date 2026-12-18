@@ -112,7 +112,7 @@ export const decodeJson = Effect.fn("TestApp.decodeJson")(function* <A, I, R>(
   schema: Schema.Codec<A, I, R>,
   response: Response
 ) {
-  const body = yield* Effect.promise(() => response.json());
+  const body: unknown = yield* Effect.promise(() => response.json());
   return yield* Schema.decodeUnknownEffect(schema)(body);
 });
 

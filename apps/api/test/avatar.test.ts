@@ -8,6 +8,7 @@ import {
 import { maxImageBytes } from "@effect-bun-starter/domain";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Layer, Option, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import { TestApp, decodeJson, pngBytes, signUp } from "./test-app.js";
 
@@ -65,7 +66,7 @@ layer(Layer.merge(TestApp.layer, Database.layer))((it) => {
       Effect.gen(function* () {
         const app = yield* TestApp;
         const db = yield* Database;
-        const email = `avatar-${globalThis.crypto.randomUUID().slice(0, 8)}@example.com`;
+        const email = `avatar-${SecureRandom.uuidV4Unsafe().slice(0, 8)}@example.com`;
         yield* Effect.addFinalizer(() =>
           Effect.orDie(db.delete(user).where(inArray(user.email, [email])))
         );
