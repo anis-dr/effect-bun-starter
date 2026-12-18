@@ -203,14 +203,22 @@ const run = Effect.gen(function* smoke() {
         true,
     "Avatar upload failed preflight"
   );
-  const upload = Effect.fn("Smoke.upload")(function* () {
+  const form = (bytes: Uint8Array<ArrayBuffer>) => {
     const body = new FormData();
     body.append(
       "image",
-      new File([pngBytes], "avatar.png", { type: "image/png" })
+      new File([bytes], "avatar.png", { type: "image/png" })
     );
+    return body;
+  };
+  yield* request(api + "/account/avatar", 422, {
+    body: form(pngBytes.slice(0, 40)),
+    headers,
+    method: "PUT",
+  });
+  const upload = Effect.fn("Smoke.upload")(function* () {
     const saved = yield* request(api + "/account/avatar", 200, {
-      body,
+      body: form(pngBytes),
       headers,
       method: "PUT",
     });

@@ -8,8 +8,10 @@ import type { HttpServerError } from "effect/http";
 import type { SqlError } from "effect/sql";
 
 import type { FileStorageError } from "./file-storage.js";
+import type { ImageServiceError } from "./image-processor.js";
 
 type DependencyError =
+  | ImageServiceError
   | DatabaseQueryError
   | AuthReadError
   | FileStorageError

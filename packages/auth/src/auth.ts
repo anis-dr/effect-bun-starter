@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { BetterAuth, Database as AuthDatabase } from "@alchemy.run/better-auth";
 import {
   account,
@@ -25,7 +27,7 @@ import {
   Redacted,
   Schema,
 } from "effect";
-import type { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Pool } from "pg";
 
 import type { AuthOrigins } from "./auth-config.js";
@@ -76,7 +78,9 @@ const makeAuth = Effect.fn("Auth.make")(function* (
   );
   // Alchemy tracks Better Auth background promises with the event lifetime.
   // A detached fiber could be cancelled before the mail reaches the binding.
-  const context = yield* Effect.context<never>();
+  // Better Auth invokes mail callbacks from a promise. Capture the context
+  // of the initiating fetch, never the shared layer's initialization span.
+  const requests = new AsyncLocalStorage<Context.Context<never>>();
   const mailLink =
     (
       render: (
@@ -90,7 +94,7 @@ const makeAuth = Effect.fn("Auth.make")(function* (
       readonly url: string;
       readonly user: { readonly email: string; readonly name: string };
     }) =>
-      Effect.runPromiseWith(context)(
+      Effect.runPromiseWith(requests.getStore() ?? Context.empty())(
         render({
           appName,
           locale: localeOfLink(url),
@@ -130,7 +134,16 @@ const makeAuth = Effect.fn("Auth.make")(function* (
   });
 
   return {
-    handle: auth.fetch.pipe(Effect.orDie, inRequest),
+    handle: Effect.gen(function* handleAuth() {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie);
+      const instance = yield* auth.auth.pipe(inRequest);
+      const context = yield* Effect.context<never>();
+      const response = yield* Effect.promise(() =>
+        requests.run(context, () => instance.handler(web))
+      );
+      return HttpServerResponse.fromWeb(response);
+    }),
     userId: Effect.fn("Auth.userId")((headers: Headers) =>
       auth.getSession(headers).pipe(
         Effect.mapError((cause) => new AuthReadError({ cause })),

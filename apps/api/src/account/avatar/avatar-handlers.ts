@@ -145,10 +145,10 @@ export const accountAvatarLayer = HttpApiBuilder.group(
               )
             )
           ).pipe(
-            Effect.catchTag(
-              "FileStorageError",
-              unavailable("AccountAvatar.store", failure)
-            )
+            Effect.catchTags({
+              ImageServiceError: unavailable("ImageProcessor.process", failure),
+              FileStorageError: unavailable("AccountAvatar.store", failure),
+            })
           );
           return { image };
         }).pipe(Effect.withSpan("AccountAvatar.set"))

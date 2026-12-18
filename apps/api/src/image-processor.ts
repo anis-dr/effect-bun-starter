@@ -11,16 +11,31 @@ export class ImageDecodeError extends Schema.TaggedError<ImageDecodeError>()(
   { cause: Schema.Defect() }
 ) {}
 
+/** A provider or transport failure, distinct from invalid input. */
+export class ImageServiceError extends Schema.TaggedError<ImageServiceError>()(
+  "ImageServiceError",
+  { cause: Schema.Defect() }
+) {}
+
+type CodecError = ImageDecodeError | ImageServiceError | ImageTooLarge;
+
 const notAnImage = () =>
   new UnsupportedImage({ message: "Send a JPEG, PNG or WebP image" });
 
-/** Leading bytes of each accepted image type (JPEG, PNG, WebP), as byte
- * runs at offsets. */
+/** Check the frame before asking the provider to decode the image. Some
+ * local codecs report truncated files as generic service failures. Negative
+ * offsets address the JPEG end marker and the terminal PNG IEND chunk. */
 const imageSignatures: ReadonlyArray<
   ReadonlyArray<{ readonly bytes: readonly number[]; readonly offset: number }>
 > = [
-  [{ bytes: [0xff, 0xd8, 0xff], offset: 0 }],
-  [{ bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], offset: 0 }],
+  [
+    { bytes: [0xff, 0xd8, 0xff], offset: 0 },
+    { bytes: [0xff, 0xd9], offset: -2 },
+  ],
+  [
+    { bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], offset: 0 },
+    { bytes: [0x49, 0x45, 0x4e, 0x44], offset: -8 },
+  ],
   // "RIFF", four size bytes, then "WEBP"
   [
     { bytes: [0x52, 0x49, 0x46, 0x46], offset: 0 },
@@ -41,16 +56,14 @@ export interface ProcessedImage {
 }
 
 /** The codec underneath: the only part that changes with the library. Each
- * call fails when the bytes don't decode. */
+ * call distinguishes bad input from a failed provider. */
 export interface ImageCodec {
-  readonly width: (
-    bytes: Uint8Array
-  ) => Effect.Effect<number, ImageDecodeError>;
+  readonly width: (bytes: Uint8Array) => Effect.Effect<number, CodecError>;
   /** WebP at `quality`, scaled down to `width` when given. */
   readonly webp: (
     bytes: Uint8Array,
     options: { readonly quality: number; readonly width: Option.Option<number> }
-  ) => Effect.Effect<Uint8Array, ImageDecodeError>;
+  ) => Effect.Effect<Uint8Array, CodecError>;
 }
 
 /** Everything done to an uploaded image: the size limit, the accepted types,
@@ -63,14 +76,19 @@ export class ImageProcessor extends Context.Service<
     readonly process: (
       bytes: Uint8Array,
       widths: readonly number[]
-    ) => Effect.Effect<ProcessedImage, ImageTooLarge | UnsupportedImage>;
+    ) => Effect.Effect<
+      ProcessedImage,
+      ImageTooLarge | UnsupportedImage | ImageServiceError
+    >;
   }
 >()("@effect-bun-starter/api/ImageProcessor") {
   /** Over any codec; the checks and sizes stay the same. */
   static readonly layer = (codec: ImageCodec) => {
     // Bytes that start like an image but don't decode are not one.
-    const decode = <A>(effect: Effect.Effect<A, ImageDecodeError>) =>
-      Effect.mapError(effect, notAnImage);
+    const decode = <A>(effect: Effect.Effect<A, CodecError>) =>
+      Effect.catchTag(effect, "ImageDecodeError", () =>
+        Effect.fail(notAnImage())
+      );
     return Layer.succeed(
       ImageProcessor,
       ImageProcessor.of({
@@ -86,7 +104,7 @@ export class ImageProcessor extends Context.Service<
           yield* Option.fromUndefinedOr(
             imageSignatures.find((runs) =>
               runs.every(({ bytes: run, offset }) =>
-                run.every((byte, index) => bytes[offset + index] === byte)
+                run.every((byte, index) => bytes.at(offset + index) === byte)
               )
             )
           ).pipe(Effect.fromOption(notAnImage));

@@ -10,7 +10,7 @@ services:
   database:
     image: postgres:18
     ports:
-      - "5437:5432"
+      - "127.0.0.1:5437:5432"
     environment:
       POSTGRES_DB: effect_bun_starter
       POSTGRES_USER: postgres
