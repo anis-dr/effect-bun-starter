@@ -1,7 +1,8 @@
 import type { Role } from "@effect-bun-starter/domain";
+import { recordDetails } from "@effect-bun-starter/domain/request-event";
 import { createServerFn } from "@tanstack/react-start";
 import { Effect, Option, Schema } from "effect";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
 import { apiBaseUrl } from "#lib/api-base-url";
 import { type Session, User } from "#lib/session-state";
@@ -13,6 +14,7 @@ import { api, withCookie } from "./server-api";
 const SessionBody = Schema.NullOr(Schema.Struct({ user: User }));
 
 const signedOut: Session = { signedIn: false };
+const apiFailure = recordDetails({ dependency: "api", errorType: "ApiError" });
 
 // Better Auth's get-session: the signed-in user, or null.
 const readUser = Effect.gen(function* () {
@@ -20,7 +22,9 @@ const readUser = Effect.gen(function* () {
     yield* HttpClient.HttpClient,
     withCookie
   );
-  const response = yield* client.get(`${apiBaseUrl}/api/auth/get-session`);
+  const response = yield* client
+    .get(`${apiBaseUrl}/api/auth/get-session`)
+    .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
   return yield* Schema.decodeUnknownEffect(SessionBody)(yield* response.json);
 });
 
@@ -30,6 +34,8 @@ const readUser = Effect.gen(function* () {
 const readRole = api.pipe(
   Effect.flatMap((client) => client.adminSession.me()),
   Effect.map(({ role }) => role),
+  Effect.catchTag("Unauthorized", () => Effect.succeed<Role>("member")),
+  Effect.tapError(() => apiFailure),
   Effect.orElseSucceed((): Role => "member")
 );
 
@@ -45,6 +51,7 @@ const readSession = Effect.all([readUser, readRole], {
       onSome: ({ user }): Session => ({ role, signedIn: true, user }),
     })
   ),
+  Effect.tapError(() => apiFailure),
   Effect.orElseSucceed(() => signedOut),
   Effect.provide(FetchHttpClient.layer)
 );

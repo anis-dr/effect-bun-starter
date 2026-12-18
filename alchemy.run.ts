@@ -43,12 +43,14 @@ export default Alchemy.Stack(
     const site = yield* originsConfig;
     yield* Api;
     const { web: hosting } = yield* hostingConfig;
+    const telemetry = yield* telemetryBindings;
     yield* Cloudflare.Website.Vite("Web", {
       ...hosting,
       ...workerDefaults,
       env: {
         VITE_API_URL: site.api,
-        ...(yield* telemetryBindings),
+        VITE_OTEL_SERVICE_VERSION: telemetry.TELEMETRY_VERSION,
+        ...telemetry,
         ...(yield* browserTraceBinding),
       },
       rootDir: "apps/web",

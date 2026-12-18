@@ -13,7 +13,7 @@ import {
 import { Effect, Match, Option } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { unavailable } from "../../dependency-failure.js";
+import { translateDependency, measureQuery } from "../../dependency-failure.js";
 
 const failure = () => new StoresUnavailable({ message: "Stores unavailable" });
 
@@ -27,7 +27,7 @@ const createFailure = (error: DatabaseQueryError) =>
           new StoreNameTaken({ message: "Another store has this name" })
         )
     ),
-    Match.orElse(unavailable("AdminStores.create", failure))
+    Match.orElse(translateDependency(failure))
   );
 
 export const adminStoresLayer = HttpApiBuilder.group(
@@ -42,10 +42,10 @@ export const adminStoresLayer = HttpApiBuilder.group(
           .insert(stores)
           .values({ name: payload.name })
           .returning({ id: stores.id, name: stores.name })
-          .pipe(Effect.catch(createFailure));
+          .pipe(measureQuery, Effect.catch(createFailure));
         return yield* Option.fromUndefinedOr(store).pipe(
           Effect.fromOption(failure)
         );
-      }).pipe(Effect.withSpan("AdminStores.create"))
+      })
     )
 );

@@ -19,6 +19,7 @@ Supply the following Alchemy inputs in the environment or a private, ignored `.e
 
 | Input | Use |
 | --- | --- |
+| `PRODUCTION_VERSION` | Required release identifier for both Workers and browser traces. Use a lowercase Git SHA (7–40 characters) or a numeric version such as `1.2.3` |
 | `PRODUCTION_DOMAIN` | Required lowercase domain without scheme, port or path |
 | `PRODUCTION_DATABASE_URL` | Required direct PostgreSQL URL with user, password, host and database, optionally a port. Percent-encode special characters in credentials. Omit query parameters and fragments |
 | `PRODUCTION_EMAIL_FROM` | Required plain address on the verified sending domain |
@@ -43,10 +44,23 @@ Verify `/health` on the API and `/en` and `/fr` on the web host. Check session c
 
 ## Telemetry
 
-Both Workers record the service, method and final response status. Automatic invocation events and native traces are disabled because they can include request URLs. Application logs omit credentials, headers, query parameters, SQL and raw errors. The local mail simulator prints delivery metadata and saves message bodies under `.alchemy/local/email/`. Use test addresses and keep the directory private.
+Each Worker writes one `request.completed` record when it returns a response. A page render can call the API several times. Filter by trace ID to see the whole request, then use the span ID to find the work behind a single record. The HTTP response determines severity and outcome. A page that successfully renders an unavailable state can report HTTP 200 with `dependency=api` while the API reports 503.
 
-Export is opt-in. The API and Start use request-scoped Effect exporters. They send OTLP/HTTP JSON to `/v1/traces` and `/v1/logs` under the configured base URL and flush in the request’s background lifetime. The Workers retain operation names, timing, trace context, response status and selected failure diagnostics. Only use the inputs in the table above. Alchemy can auto-enable a second exporter when standard `OTEL_EXPORTER_OTLP_*` bindings are present, bypassing the application’s filtering.
+The local console shows one line per hop. These examples use shortened trace IDs.
 
-Browser tracing uses a separate, public endpoint that accepts browser requests from your web origin. Configure CORS and rate limiting there. Its URL is embedded in the client bundle and must contain no credentials. Browser spans omit queries, link credentials, headers and exception details. The server authorization header stays with the Workers. There is no public proxy to the authenticated collector.
+```text
+04:21:51.100 INFO api stores.list GET /stores 200 12ms success search.active=true db.query.count=1 db.query.duration_ms=11 stores.count=2
+04:21:51.125 INFO web web.stores GET /:locale 200 42ms success search.active=true stores.count=2
+04:21:53.048 WARN api adminStores.create POST /stores 409 21ms client_error db.query.count=2 db.query.duration_ms=17 account.role=admin error.tag=StoreNameTaken trace_id=26b7…
+04:21:55.607 ERROR api stores.list GET /stores 503 14ms server_error search.active=true db.query.count=1 db.query.duration_ms=14 reason=SqlSyntaxError retryable=false sqlState=42P01 dependency=database errorType=EffectDrizzleQueryError error.tag=StoresUnavailable trace_id=abcdef…
+```
+
+The record includes `service`, `operation`, `http.method`, `http.route`, `http.status`, `duration_ms` and `outcome`. API operations use the HttpApi group and endpoint names, including for early refusals. Auth and upload routes use fixed templates. Counts and durations cover measured Effect Drizzle statements, including failures and statements in transactions. They exclude transaction control and Better Auth’s separate PostgreSQL client. Timing is the sum of statement durations in milliseconds. Traces retain nested work and timing. A disabled or unsampled tracer does not suppress completion logs.
+
+Both Workers use the same field definitions to filter OTLP attributes. Logs and traces carry the service name, version and deployment environment as resource metadata. Development uses `local` for the version. Production uses `PRODUCTION_VERSION`. Automatic invocation events and native traces are disabled because they can include request URLs. Application logs omit credentials, headers, query parameters, SQL and raw errors. The local mail simulator prints delivery metadata and saves message bodies under `.alchemy/local/email/`. Use test addresses and keep the directory private.
+
+Export is opt-in. The API and Start use request-scoped Effect exporters. They send OTLP/HTTP JSON to `/v1/traces` and `/v1/logs` under the configured base URL and flush in the request’s background lifetime. Use an OTLP collector with a logs pipeline and a traces pipeline. The Workers retain approved operation names, timing, trace context, response status and selected diagnostics. With no collector, production writes structured console logs. Only use the inputs in the table above. Alchemy can auto-enable a second exporter when standard `OTEL_EXPORTER_OTLP_*` bindings are present, bypassing the application’s filtering.
+
+Browser tracing uses a separate, public endpoint that accepts browser requests from your web origin. Configure CORS and rate limiting there. Its URL is embedded in the client bundle and must contain no credentials. Browser spans retain HTTP method, response status, trace context and timing. The exporter drops URLs, event names, links and exception details. The server authorization header stays with the Workers. There is no public proxy to the authenticated collector.
 
 For a local collector, set `TELEMETRY_ENDPOINT=http://127.0.0.1:4318` in `.env`. Optionally set `BROWSER_TRACE_URL=http://127.0.0.1:4318/v1/traces` if the collector allows the local web origin. Development accepts only loopback collectors. Production requires HTTPS. Omit URL credentials, query parameters and fragments in either environment.

@@ -3,7 +3,11 @@ import {
   databaseErrorMetadata,
   type DatabaseQueryError,
 } from "@effect-bun-starter/database";
-import { Effect } from "effect";
+import {
+  recordDetails,
+  recordQuery,
+} from "@effect-bun-starter/domain/request-event";
+import { Duration, Effect, Match } from "effect";
 import type { HttpServerError } from "effect/http";
 import type { SqlError } from "effect/sql";
 
@@ -18,21 +22,51 @@ type DependencyError =
   | SqlError.SqlError
   | HttpServerError.RequestError;
 
-/** Log the failing operation and a closed set of error tags, never the
- * exception itself. Drizzle messages contain SQL and driver causes can
- * include parameter values. */
-export const reportDependencyFailure = (
-  operation: string,
-  error: DependencyError
-) => {
-  const metadata = databaseErrorMetadata(error);
-  return Effect.logError("Dependency failed").pipe(
-    Effect.annotateLogs({ operation, errorType: error._tag, ...metadata })
+// Count individual Drizzle statements, including failed attempts and statements
+// inside transactions. This also runs when tracing is disabled.
+export const measureQuery = <A, E, R>(query: Effect.Effect<A, E, R>) =>
+  query.pipe(
+    Effect.exit,
+    Effect.timed,
+    Effect.tap(([duration]) =>
+      recordQuery(Math.round(Duration.toMillis(duration)))
+    ),
+    Effect.flatMap(([, result]) => result)
   );
-};
 
-export const unavailable = <E>(operation: string, response: () => E) =>
-  Effect.fn("Dependency.unavailable")(function* (error: DependencyError) {
-    yield* reportDependencyFailure(operation, error);
-    return yield* Effect.fail(response());
+function databaseFailure(failure: DatabaseQueryError | SqlError.SqlError) {
+  const metadata = databaseErrorMetadata(failure);
+  return recordDetails({
+    ...metadata,
+    dependency: "database",
+    errorType: failure._tag,
   });
+}
+
+// Keep the public response decision with its handler. Only classified causes
+// and validated driver metadata enter the event, never the exception.
+export const captureDependency = (error: DependencyError) =>
+  Match.value(error).pipe(
+    Match.tag("EffectDrizzleQueryError", "SqlError", databaseFailure),
+    Match.tag("FileStorageError", (failure) =>
+      recordDetails({ dependency: "storage", errorType: failure._tag })
+    ),
+    Match.tag("ImageServiceError", (failure) =>
+      recordDetails({ dependency: "images", errorType: failure._tag })
+    ),
+    Match.tag("AuthReadError", (failure) =>
+      recordDetails({ dependency: "auth", errorType: failure._tag })
+    ),
+    Match.orElse(() =>
+      recordDetails({ dependency: "http", errorType: "RequestError" })
+    )
+  );
+
+// Only for selective catch branches. Expected domain errors pass through.
+export const translateDependency =
+  <E>(failure: () => E) =>
+  (cause: DependencyError) =>
+    Effect.gen(function* translate() {
+      yield* captureDependency(cause);
+      return yield* Effect.fail(failure());
+    });

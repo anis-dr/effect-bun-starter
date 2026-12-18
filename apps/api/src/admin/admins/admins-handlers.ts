@@ -11,7 +11,11 @@ import {
 import { Effect, Option } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { unavailable } from "../../dependency-failure.js";
+import {
+  captureDependency,
+  measureQuery,
+  translateDependency,
+} from "../../dependency-failure.js";
 
 const failure = () => new AdminUnavailable({ message: "Admin unavailable" });
 
@@ -31,8 +35,12 @@ export const adminAdminsLayer = HttpApiBuilder.group(
             .from(admins)
             .innerJoin(user, eq(user.id, admins.userId))
             .orderBy(admins.appointedAt, admins.userId)
-            .pipe(Effect.catch(unavailable("AdminAdmins.list", failure)));
-        }).pipe(Effect.withSpan("AdminAdmins.list"))
+            .pipe(
+              measureQuery,
+              Effect.tapError(captureDependency),
+              Effect.mapError(failure)
+            );
+        })
       )
       .handle("appoint", ({ payload }) =>
         Effect.gen(function* appointAdmin() {
@@ -48,7 +56,8 @@ export const adminAdminsLayer = HttpApiBuilder.group(
                   .select({ ...adminFields, emailVerified: user.emailVerified })
                   .from(user)
                   .where(eq(user.email, payload.email.toLowerCase()))
-                  .for("update");
+                  .for("update")
+                  .pipe(measureQuery);
                 const found = yield* Option.fromUndefinedOr(candidate).pipe(
                   Effect.fromOption(
                     () =>
@@ -70,7 +79,8 @@ export const adminAdminsLayer = HttpApiBuilder.group(
                 yield* db
                   .insert(admins)
                   .values({ userId: found.userId })
-                  .onConflictDoNothing();
+                  .onConflictDoNothing()
+                  .pipe(measureQuery);
                 return {
                   email: found.email,
                   name: found.name,
@@ -79,15 +89,12 @@ export const adminAdminsLayer = HttpApiBuilder.group(
               })
             )
             .pipe(
-              Effect.catchTags({
-                EffectDrizzleQueryError: unavailable(
-                  "AdminAdmins.appoint",
-                  failure
-                ),
-                SqlError: unavailable("AdminAdmins.appoint", failure),
-              })
+              Effect.catchTag(
+                ["EffectDrizzleQueryError", "SqlError"],
+                translateDependency(failure)
+              )
             );
-        }).pipe(Effect.withSpan("AdminAdmins.appoint"))
+        })
       )
       .handle("remove", ({ params }) =>
         Effect.gen(function* removeAdmin() {
@@ -96,7 +103,11 @@ export const adminAdminsLayer = HttpApiBuilder.group(
           yield* db
             .delete(admins)
             .where(eq(admins.userId, params.userId))
-            .pipe(Effect.catch(unavailable("AdminAdmins.remove", failure)));
-        }).pipe(Effect.withSpan("AdminAdmins.remove"))
+            .pipe(
+              measureQuery,
+              Effect.tapError(captureDependency),
+              Effect.mapError(failure)
+            );
+        })
       )
 );

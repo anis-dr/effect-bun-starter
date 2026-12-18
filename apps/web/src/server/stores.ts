@@ -1,4 +1,5 @@
 import { StoresQuery, type StoresResponse } from "@effect-bun-starter/domain";
+import { recordDetails } from "@effect-bun-starter/domain/request-event";
 import { createServerFn } from "@tanstack/react-start";
 import { Effect, Schema } from "effect";
 
@@ -20,8 +21,15 @@ export const getStores = createServerFn()
   .validator(Schema.decodeUnknownSync(StoresQuery))
   .handler(({ data }) =>
     runServerRequest(
-      api.pipe(
+      recordDetails({ "search.active": Boolean(data.q) }).pipe(
+        Effect.andThen(api),
         Effect.flatMap((client) => client.stores.list({ query: data })),
+        Effect.tap((stores) =>
+          recordDetails({ "stores.count": stores.length })
+        ),
+        Effect.tapError(() =>
+          recordDetails({ dependency: "api", errorType: "ApiError" })
+        ),
         Effect.map((stores): StoreListing => ({ status: "ok", stores })),
         Effect.orElseSucceed((): StoreListing => ({ status: "unavailable" }))
       )

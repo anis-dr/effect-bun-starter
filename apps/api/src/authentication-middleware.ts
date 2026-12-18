@@ -9,10 +9,11 @@ import {
   type Role,
   Unauthorized,
 } from "@effect-bun-starter/domain";
+import { recordDetails } from "@effect-bun-starter/domain/request-event";
 import { Effect, Layer, Option } from "effect";
 import { HttpServerRequest } from "effect/http";
 
-import { unavailable } from "./dependency-failure.js";
+import { captureDependency, measureQuery } from "./dependency-failure.js";
 import { superadminEmailConfig } from "./resources.js";
 
 const failure = () =>
@@ -49,21 +50,27 @@ export const authenticationLayer = Layer.effect(
       Effect.gen(function* authenticate() {
         const request = yield* HttpServerRequest.HttpServerRequest;
         const webRequest = yield* HttpServerRequest.toWeb(request).pipe(
-          Effect.catch(unavailable("Authentication.toWeb", failure))
+          Effect.tapError(captureDependency),
+          Effect.mapError(failure)
         );
         const session = yield* auth
           .userId(webRequest.headers)
-          .pipe(Effect.catch(unavailable("Authentication.session", failure)));
+          .pipe(Effect.tapError(captureDependency), Effect.mapError(failure));
         const userId = yield* session.pipe(Effect.fromOption(unauthorized));
         const [account] = yield* db
           .select({ role: roleOf(superadminEmail) })
           .from(user)
           .where(eq(user.id, userId))
-          .pipe(Effect.catch(unavailable("Authentication.role", failure)));
+          .pipe(
+            measureQuery,
+            Effect.tapError(captureDependency),
+            Effect.mapError(failure)
+          );
         const { role } = yield* Option.fromUndefinedOr(account).pipe(
           Effect.fromOption(unauthorized)
         );
 
+        yield* recordDetails({ "account.role": role });
         return yield* httpEffect.pipe(
           Effect.provideService(CurrentAccount, { role, userId }),
           // A fresh Permix per request: its rules are this account's role.
