@@ -1,4 +1,10 @@
 import {
+  account,
+  session,
+  user,
+  verification,
+} from "@effect-bun-starter/database";
+import {
   type LinkEmailProps,
   Mailer,
   type RenderedEmail,
@@ -21,7 +27,6 @@ import { Pool } from "pg";
 
 import { loadAuthConfig } from "./auth-config.js";
 import { localeOfLink } from "./link-locale.js";
-import { account, session, user, verification } from "./schema/auth-schema.js";
 
 export class AuthReadError extends Schema.TaggedError<AuthReadError>()(
   "AuthReadError",

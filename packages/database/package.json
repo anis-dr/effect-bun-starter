@@ -6,6 +6,9 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "auth:generate": "bunx @better-auth/cli@1.4.21 generate --config scripts/auth-cli.ts --output src/schema/auth-schema.ts --yes && bun scripts/patch-generated-schema.ts && oxfmt src/schema/auth-schema.ts",
+    "auth:generate:check": "bun run auth:generate && git diff --exit-code -- src/schema/auth-schema.ts",
+    "auth:info": "bunx @better-auth/cli@1.4.21 info --config scripts/auth-cli.ts",
     "build": "tsc --build",
     "db:check": "bun --env-file=../../.env drizzle-kit check",
     "db:export": "bun --env-file=../../.env drizzle-kit export",
@@ -26,9 +29,13 @@
   },
   "devDependencies": {
     "@effect-bun-starter/typescript-config": "workspace:*",
+    "@effect/platform-bun": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/bun": "catalog:",
+    "@types/pg": "^8.23.1",
+    "better-auth": "^1.7.6",
     "drizzle-kit": "catalog:",
+    "pg": "^8.23.0",
     "vitest": "catalog:"
   }
 }

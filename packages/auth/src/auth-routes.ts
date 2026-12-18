@@ -1,5 +1,5 @@
 import { Effect, Layer } from "effect";
-import { HttpEffect, HttpRouter } from "effect/unstable/http";
+import { HttpEffect, HttpRouter } from "effect/http";
 
 import { Auth } from "./auth.js";
 

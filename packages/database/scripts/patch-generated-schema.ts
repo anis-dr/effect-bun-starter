@@ -12,7 +12,7 @@ const patchSchema = Effect.gen(function* () {
   const body = source
     .replace(
       'import { relations } from "drizzle-orm";',
-      'import { user } from "@effect-bun-starter/database";\nimport { sql } from "drizzle-orm";\nimport { relations } from "drizzle-orm/_relations";'
+      'import { user } from "./index.js";\nimport { sql } from "drizzle-orm";\nimport { relations } from "drizzle-orm/_relations";'
     )
     .replace(
       'import { pgTable, text, timestamp, boolean, index } from "drizzle-orm/pg-core";',
@@ -23,9 +23,7 @@ const patchSchema = Effect.gen(function* () {
       "\nexport { user };\n"
     )
     .replaceAll("/* @__PURE__ */ ", "")
-    .replaceAll(".$onUpdate(() => new Date())", ".$onUpdate(() => sql`now()`)")
-    // ponytail: keep Better Auth output formatter-stable without shelling out.
-    .replaceAll(",\n);", "\n);");
+    .replaceAll(".$onUpdate(() => new Date())", ".$onUpdate(() => sql`now()`)");
 
   yield* fileSystem.writeFileString(file, body);
 });

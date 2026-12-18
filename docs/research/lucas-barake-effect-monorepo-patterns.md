@@ -24,13 +24,13 @@ The reference repo uses Effect v3 and split packages:
 - `@effect/platform-node`
 - `@effect/platform-browser`
 
-Effect Bun Starter uses the Effect v4 release candidate. Copy the architecture and rules, not syntax.
+Effect Bun Starter uses Effect v4. Copy the architecture and rules, not syntax.
 
 Translation rules:
 
-- Use Effect Bun Starter's v4 import style, for example `effect/unstable/http`, `effect/unstable/httpapi`, and `effect/unstable/rpc` where applicable.
+- Use Effect Bun Starter's v4 import style, for example `effect/http`, `effect/http-api`, and `effect/rpc` where applicable.
 - Replace `Effect.Service` and `Effect.Tag` service classes with v4 `Context.Service` plus static `layer` members (ADR 0018).
-- Keep `Schema.TaggedError<T>()(...)`; the Effect v4 release candidate uses that name again.
+- Keep `Schema.TaggedError<T>()(...)`; Effect v4 uses that name again.
 - Prefer named `Effect.fn("Name")`; the reference repo often uses `Effect.fnUntraced`.
 - Do not copy `@effect/build-utils prepare-v2` package build setup unless Effect Bun Starter deliberately adopts Effect's package publishing template.
 

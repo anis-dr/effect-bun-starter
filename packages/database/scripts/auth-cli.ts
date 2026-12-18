@@ -2,9 +2,8 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/node-postgres";
 
-import { account, session, user, verification } from "./schema/auth-schema.js";
+import * as schema from "../src/schema/auth-schema.js";
 
-const schema = { account, session, user, verification };
 const db = drizzle.mock();
 
 export const auth = betterAuth({

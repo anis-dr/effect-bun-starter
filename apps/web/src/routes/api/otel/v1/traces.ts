@@ -1,10 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Config, Effect, Option } from "effect";
-import {
-  FetchHttpClient,
-  HttpClient,
-  HttpClientRequest,
-} from "effect/unstable/http";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 const getTraceUrl = () =>
   `${Effect.runSync(

@@ -2,7 +2,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useAtom } from "@effect/atom-react";
 import { Match } from "effect";
-import { Atom } from "effect/unstable/reactivity";
+import { Atom } from "effect/reactivity";
 import { Eye, EyeOff } from "lucide-react";
 import { type ReactNode, useId } from "react";
 

@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "effect": "catalog:",
-    "permix": "4.3.0"
+    "permix": "4.4.1"
   },
   "devDependencies": {
     "@effect-bun-starter/typescript-config": "workspace:*",

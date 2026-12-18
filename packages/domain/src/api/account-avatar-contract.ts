@@ -1,10 +1,6 @@
 import { Schema } from "effect";
-import { Multipart } from "effect/unstable/http";
-import {
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiSchema,
-} from "effect/unstable/httpapi";
+import { Multipart } from "effect/http";
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
 import { Authentication } from "./authentication.js";
 

@@ -18,6 +18,7 @@
     "plugins": [
       {
         "name": "@effect/language-service",
+        "brandedSchemaClasses": ["Class", "TaggedClass", "Opaque"],
         "diagnosticSeverity": {
           "asyncFunction": "off",
           "cryptoRandomUUID": "off",
@@ -34,11 +35,14 @@
           "globalTimersInEffect": "off",
           "newPromise": "off",
           "nodeBuiltinImport": "off",
-          "preferSchemaOverJson": "off",
+          "globalJson": "off",
+          "globalJsonInEffect": "off",
           "processEnv": "off",
           "processEnvInEffect": "off",
-          "tryCatchInEffectGen": "off"
-        }
+          "unstableApiUsage": "off"
+        },
+        "ignoreEffectSuggestionsInTscExitCode": false,
+        "ignoreEffectWarningsInTscExitCode": false
       }
     ]
   }

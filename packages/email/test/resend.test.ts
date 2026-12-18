@@ -4,7 +4,7 @@ import {
   HttpClient,
   type HttpClientRequest,
   HttpClientResponse,
-} from "effect/unstable/http";
+} from "effect/http";
 
 import { Mailer } from "../src/index.js";
 
@@ -69,7 +69,7 @@ layer(resendLayer(sent, 200))("Resend Mailer", (it) => {
       assert.strictEqual(request.method, "POST");
       assert.strictEqual(request.url, "https://api.resend.com/emails");
       assert.strictEqual(request.headers.authorization, "Bearer re_test_key");
-      const body = yield* Schema.decodeUnknownEffect(ResendBody)(
+      const body = yield* Schema.decodeEffect(ResendBody)(
         Option.getOrElse(bodyText(request), () => "")
       );
       assert.deepStrictEqual(body, {

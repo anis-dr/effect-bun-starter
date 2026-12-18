@@ -7,7 +7,7 @@ import {
 import { useAtomSet, useAtomSubscribe } from "@effect/atom-react";
 import { useMatch, useRouter } from "@tanstack/react-router";
 import { Boolean, Match, Option } from "effect";
-import { AsyncResult } from "effect/unstable/reactivity";
+import { AsyncResult } from "effect/reactivity";
 import { LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { useRef } from "react";
 

@@ -11,7 +11,7 @@ import { useAtom, useAtomSubscribe } from "@effect/atom-react";
 import { useForm } from "@tanstack/react-form";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { Effect, Match, Option, Schema } from "effect";
-import { AsyncResult, Atom } from "effect/unstable/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { useMemo, useRef } from "react";
 
 import { PasswordInput } from "#components/password-input";

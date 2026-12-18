@@ -5,7 +5,7 @@ import {
   CurrentAccount,
 } from "@effect-bun-starter/domain";
 import { Effect, FileSystem, Option } from "effect";
-import { HttpApiBuilder } from "effect/unstable/httpapi";
+import { HttpApiBuilder } from "effect/http-api";
 
 import { FileStorage } from "../../file-storage.js";
 import {
@@ -112,12 +112,7 @@ export const accountAvatarLayer = HttpApiBuilder.group(
                 replaceAvatar(Option.some({ image: url, stored }))
               )
             )
-          ).pipe(
-            Effect.catchTags({
-              FileStorageError: unavailable,
-              PlatformError: unavailable,
-            })
-          );
+          ).pipe(Effect.catchTag("FileStorageError", unavailable));
           return { image };
         }).pipe(Effect.withSpan("AccountAvatar.set"))
       )

@@ -28,12 +28,13 @@ import {
   Option,
   Predicate,
 } from "effect";
+import { SecureRandom } from "effect/crypto";
 import {
   HttpMiddleware,
   HttpRouter,
   HttpServerError,
   HttpServerRequest,
-} from "effect/unstable/http";
+} from "effect/http";
 
 import { appLayer } from "./api.js";
 import { FileStorage, uploadsRouteLayer } from "./file-storage.js";
@@ -181,6 +182,7 @@ const main = Effect.gen(function* main() {
       BunHttpServer.layer({ maxRequestBodySize: 6 * 1024 * 1024, port })
     ),
     Layer.provide(Database.layer),
+    Layer.provide(SecureRandom.layerWebCrypto),
     Layer.provide(Mailer.layerConfig),
     Layer.provide(fileStorageLayer),
     Layer.provide(ImageProcessor.layerBun),

@@ -85,7 +85,7 @@ Local services:
 - OXC-based formatting and linting through Oxfmt and Ultracite
 - Nitro for the production web server output
 
-Some core dependencies currently use beta or release-candidate versions, including Effect v4, Drizzle ORM, and Nitro. Upgrade them deliberately and run every verification command after dependency changes.
+Some core dependencies currently use beta or release-candidate versions, including Drizzle ORM and Nitro. Upgrade them deliberately and run every verification command after dependency changes.
 
 ## Workspace layout
 
@@ -116,6 +116,7 @@ Run these commands from the repository root:
 | `bun run mail:up` | Start Mailpit, the local SMTP server and inbox |
 | `bun run email:dev` | Preview the email templates on port 3005 |
 | `bun --filter @effect-bun-starter/database db:migrate` | Apply committed Drizzle migrations |
+| `bun --filter @effect-bun-starter/database auth:generate` | Regenerate Better Auth tables after changing the CLI config in `packages/database/scripts/auth-cli.ts` |
 | `bun --filter @effect-bun-starter/database db:generate` | Generate a migration after schema changes |
 | `bun --filter @effect-bun-starter/database db:studio` | Open Drizzle Studio |
 | `bun run typecheck` | Typecheck source and tests across workspaces |
@@ -256,7 +257,7 @@ Reusable technical decisions live in [`docs/adr`](docs/adr):
 | [0009](docs/adr/0009-use-source-exports-with-project-references.md) | Source exports with declaration-only project references |
 | [0010](docs/adr/0010-use-uuidv7-for-public-ids.md) | UUIDv7 for public database ids |
 | [0011](docs/adr/0011-use-tanstack-form.md) | TanStack Form for forms |
-| [0012](docs/adr/0012-use-permix-effect-for-authorization.md) | Permix for authorization, patched for Effect v4 |
+| [0012](docs/adr/0012-use-permix-effect-for-authorization.md) | Permix for authorization |
 | [0013](docs/adr/0013-typed-prefixed-ids.md) | Typed, prefixed IDs at the API edge |
 | [0014](docs/adr/0014-branch-with-effect-matchers.md) | Branch with Effect matchers |
 | [0015](docs/adr/0015-style-through-the-astryx-ladder.md) | Style through the Astryx ladder; size in rem and tokens |

@@ -7,7 +7,7 @@ import {
   Api,
 } from "@effect-bun-starter/domain";
 import { Effect, Option } from "effect";
-import { HttpApiBuilder } from "effect/unstable/httpapi";
+import { HttpApiBuilder } from "effect/http-api";
 
 /** Logs a database failure and answers 503. */
 const unavailable = Effect.fn("AdminAdmins.unavailable")(function* (

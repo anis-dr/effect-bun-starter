@@ -10,8 +10,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-// Better Auth's user table lives here so domain tables can reference it;
-// packages/auth re-exports it from its generated schema.
+// Shared by the generated auth schema and the app's foreign keys.
 export const user = pgTable("user", {
   /** The uploaded avatar behind `image`; the trigger
    * `user_delete_avatar_file` deletes the previous file row when it changes

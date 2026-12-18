@@ -7,7 +7,7 @@ import {
 } from "@effect-bun-starter/database";
 import { Api, StoresUnavailable } from "@effect-bun-starter/domain";
 import { Effect, Option } from "effect";
-import { HttpApiBuilder } from "effect/unstable/httpapi";
+import { HttpApiBuilder } from "effect/http-api";
 
 export const storesLayer = HttpApiBuilder.group(Api, "stores", (handlers) =>
   handlers.handle("list", ({ query }) =>

@@ -10,7 +10,7 @@ import {
   StoresUnavailable,
 } from "@effect-bun-starter/domain";
 import { Effect, Match, Option } from "effect";
-import { HttpApiBuilder } from "effect/unstable/httpapi";
+import { HttpApiBuilder } from "effect/http-api";
 
 const unavailable = () =>
   new StoresUnavailable({ message: "Stores unavailable" });

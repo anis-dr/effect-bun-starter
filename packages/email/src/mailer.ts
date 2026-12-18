@@ -7,11 +7,7 @@ import {
   Redacted,
   Schema,
 } from "effect";
-import {
-  FetchHttpClient,
-  HttpClient,
-  HttpClientRequest,
-} from "effect/unstable/http";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { createTransport, type Transporter } from "nodemailer";
 
 import type { RenderedEmail } from "./rendered-email.js";
