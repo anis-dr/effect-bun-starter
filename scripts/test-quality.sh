@@ -22,14 +22,19 @@ tsc --ignoreConfig --noEmit --target es2023 --module nodenext --skipLibCheck \
 
 cp .fallowrc.jsonc "$fixture/"
 mkdir -p "$fixture"/{packages/{auth,database,domain}/src,apps/web/src}
+echo '{"private":true,"workspaces":["apps/*","packages/*"]}' >"$fixture/package.json"
+echo '{"name":"@effect-bun-starter/web","private":true}' >"$fixture/apps/web/package.json"
+for package in auth database domain; do
+  printf '{"name":"@effect-bun-starter/%s","exports":"./src/index.ts"}\n' "$package" >"$fixture/packages/$package/package.json"
+done
 echo 'export const user = "user"' >"$fixture/packages/database/src/index.ts"
 echo 'export const role = "member"' >"$fixture/packages/domain/src/index.ts"
 echo 'export { user } from "../../database/src/index"' >"$fixture/packages/auth/src/index.ts"
-echo 'export { role } from "../../../packages/domain/src/index"' >"$fixture/apps/web/src/client.ts"
+echo 'export { role } from "@effect-bun-starter/domain"' >"$fixture/apps/web/src/client.ts"
 check=(fallow architecture --root "$fixture" --fail-on-issues --format json --quiet)
 "${check[@]}" >"$fixture/pass.json"
 echo 'import "../../auth/src/index"' >>"$fixture/packages/database/src/index.ts"
-echo 'import "../../../packages/database/src/index"' >>"$fixture/apps/web/src/client.ts"
+echo 'import "@effect-bun-starter/database"' >>"$fixture/apps/web/src/client.ts"
 reject "${check[@]}"
 bun -e '
   const report = await Bun.file(process.argv[1]).json()
