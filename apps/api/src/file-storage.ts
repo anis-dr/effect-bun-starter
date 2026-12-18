@@ -1,7 +1,11 @@
+import {
+  routes,
+  withOperation,
+} from "@effect-bun-starter/domain/request-event";
 import { Context, Effect, Option, Result, Schema } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 
-import { reportDependencyFailure } from "./dependency-failure.js";
+import { captureDependency } from "./dependency-failure.js";
 
 export class FileStorageError extends Schema.TaggedError<FileStorageError>()(
   "FileStorageError",
@@ -26,13 +30,13 @@ export class FileStorage extends Context.Service<
 // ponytail: the only files the starter serves are re-encoded WebP images.
 export const uploadsRouteLayer = HttpRouter.add(
   "GET",
-  "/uploads/:key",
+  routes.upload.route,
   Effect.gen(function* serveUpload() {
     const { key = "" } = yield* HttpRouter.params;
     const storage = yield* FileStorage;
     const result = yield* Effect.result(storage.get(key));
     if (Result.isFailure(result)) {
-      yield* reportDependencyFailure("FileStorage.get", result.failure);
+      yield* captureDependency(result.failure);
       return HttpServerResponse.empty({ status: 503 });
     }
     return Option.match(result.success, {
@@ -46,5 +50,5 @@ export const uploadsRouteLayer = HttpRouter.add(
           },
         }),
     });
-  })
+  }).pipe(withOperation(routes.upload))
 );

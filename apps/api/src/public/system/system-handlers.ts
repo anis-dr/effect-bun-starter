@@ -11,25 +11,11 @@ export const systemLayer = HttpApiBuilder.group(Api, "system", (handlers) =>
       } satisfies {
         readonly service: "effect-bun-starter-api";
         readonly status: "ok";
-      }).pipe(
-        Effect.tap(() => Effect.logInfo("system.health")),
-        Effect.withSpan("system.health", {
-          attributes: {
-            "http.route": "/health",
-          },
-        })
-      )
+      })
     )
     .handle("ping", () =>
       Effect.succeed({
         message: "pong",
-      } satisfies { readonly message: "pong" }).pipe(
-        Effect.tap(() => Effect.logInfo("system.ping")),
-        Effect.withSpan("system.ping", {
-          attributes: {
-            "http.route": "/system/ping",
-          },
-        })
-      )
+      } satisfies { readonly message: "pong" })
     )
 );

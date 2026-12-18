@@ -1,4 +1,10 @@
-import { admins, Database, eq, user } from "@effect-bun-starter/database";
+import {
+  admins,
+  Database,
+  eq,
+  stores,
+  user,
+} from "@effect-bun-starter/database";
 import { exporterLayer } from "@effect-bun-starter/domain/worker-telemetry";
 import { assert, it, layer } from "@effect/vitest";
 import {
@@ -9,6 +15,7 @@ import {
   Layer,
   Option,
   Redacted,
+  References,
   Schema,
   Scope,
 } from "effect";
@@ -24,6 +31,9 @@ import { OtlpExporter } from "effect/observability";
 import { encodeJson, signUp, TestApp, verifyEmail } from "./test-app.js";
 
 const RecordBody = Schema.Struct({
+  name: Schema.optional(Schema.String),
+  status: Schema.optional(Schema.Struct({ code: Schema.Int })),
+  spanId: Schema.optional(Schema.String),
   traceId: Schema.optional(Schema.String),
   severityText: Schema.optional(Schema.String),
   attributes: Schema.Array(
@@ -66,11 +76,17 @@ const readTraces = Schema.decodeSync(
 );
 
 const record = ({
+  name,
+  status,
   traceId,
+  spanId,
   severityText,
   attributes,
 }: typeof RecordBody.Type) => ({
+  name,
+  status,
   traceId,
+  spanId,
   severityText,
   attributes: Object.fromEntries(
     attributes.map(({ key, value }) => [
@@ -110,7 +126,8 @@ function capture() {
   const telemetryLayer = exporterLayer(
     "api",
     "https://collector.example",
-    Option.none()
+    Option.none(),
+    { environment: "production", version: "1.2.3" }
   ).pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, client)));
   return { logs, spans, sent, telemetryLayer };
 }
@@ -151,19 +168,80 @@ const observe = Effect.fn("TelemetryTest.observe")(function* (
 });
 
 it.effect(
+  "drops arbitrary span names and untrusted values under recognized field names",
+  () =>
+    Effect.gen(function* () {
+      const { telemetryLayer, logs, spans, sent } = capture();
+      const context = yield* Layer.build(telemetryLayer);
+      const work = Effect.gen(function* () {
+        yield* Effect.annotateCurrentSpan({
+          operation: "Private.name",
+          "http.route": "/private-path",
+          reason: "private-cause",
+          sqlState: "private-code",
+          "effect.sql.method": "private-query",
+        });
+        yield* Effect.logError("Link email failed").pipe(
+          Effect.annotateLogs({
+            operation: "Auth.mailLink",
+            reason: "private-reason",
+          })
+        );
+      });
+      yield* work.pipe(
+        Effect.withSpan("Private.name"),
+        Effect.provideContext(context)
+      );
+      yield* Context.get(context, OtlpExporter.Flusher).flush;
+      assert.lengthOf(logs, 1);
+      assert.strictEqual(logs[0]?.attributes.operation, "Auth.mailLink");
+      assert.strictEqual(spans[0]?.name, "operation");
+      assert.notMatch(encodeJson(sent), /private[.-]/iu);
+    })
+);
+
+it.effect(
   "logs the status sent to the client without request or error details",
   () =>
     Effect.gen(function* () {
       const { request, logs, spans, sent } = yield* observe();
-      for (const [path, status, level] of [
-        ["/health", 200, "Info"],
-        ["/stores?q=" + "private-query".repeat(10), 400, "Warn"],
-        ["/admin/session", 401, "Warn"],
-        ["/missing?%74oken=private-token", 404, "Warn"],
-      ] satisfies [string, number, string][]) {
+      for (const [path, status, level, operation, route] of [
+        ["/health", 200, "Info", "system.health", "/health"],
+        [
+          "/stores?q=" + "private-query".repeat(10),
+          400,
+          "Warn",
+          "stores.list",
+          "/stores",
+        ],
+        ["/admin/session", 401, "Warn", "adminSession.me", "/admin/session"],
+        ["/uploads/private-key", 404, "Warn", "uploads.read", "/uploads/:key"],
+        [
+          "/missing/private?%74oken=private-token",
+          404,
+          "Warn",
+          "http.unmatched",
+          "*",
+        ],
+      ] satisfies [string, number, string, string, string][]) {
+        const before = logs.length;
         const response = yield* request(path);
         assert.strictEqual(response.status, status);
+        assert.lengthOf(logs, before + 1);
         const log = logs.at(-1);
+        assert.include(log?.attributes, {
+          operation,
+          "http.route": route,
+          "http.method": "GET",
+        });
+        assert.isNumber(log?.attributes.duration_ms);
+        if (status === 401)
+          assert.strictEqual(log?.attributes["error.tag"], "Unauthorized");
+        if (status === 400)
+          assert.strictEqual(
+            log?.attributes["error.tag"],
+            "HttpApiSchemaError"
+          );
         assert.strictEqual(log?.attributes["http.status"], response.status);
         assert.strictEqual(log?.severityText, level);
         const server = spans.at(-1);
@@ -172,9 +250,19 @@ it.effect(
           response.status
         );
       }
+      yield* request("/system/ping", { method: "POST" });
+      assert.include(logs.at(-1)?.attributes, {
+        operation: "system.ping",
+        "http.status": 200,
+      });
       yield* request(
         "/api/auth/reset-password/private-path?callbackURL=private-target"
       );
+      assert.lengthOf(logs, 7);
+      assert.include(logs.at(-1)?.attributes, {
+        operation: "auth.request",
+        "http.route": "/api/auth/*",
+      });
       assert.notProperty(logs.at(-1)?.attributes ?? {}, "http.url");
       assert.notProperty(spans.at(-1)?.attributes ?? {}, "url.path");
       assert.notInclude(encodeJson(logs), "private-");
@@ -201,9 +289,85 @@ it.effect(
           new Set(current.map((span) => span.traceId)),
           new Set([id])
         );
-        assert.strictEqual(logs.at(-1)?.traceId, id);
+        const log = logs.at(-1);
+        assert.strictEqual(log?.traceId, id);
+        assert.isDefined(log?.spanId);
+        assert.strictEqual(log?.spanId, current.at(-1)?.spanId);
+        assert.include(log?.attributes, {
+          operation: "stores.list",
+          "search.active": true,
+          "db.query.count": 1,
+          outcome: "success",
+        });
+        assert.isNumber(log?.attributes["db.query.duration_ms"]);
+        assert.isNumber(log?.attributes["stores.count"]);
+        assert.lengthOf(
+          current.filter((span) => span.name === "stores.list"),
+          1
+        );
       }
     })
+);
+
+it.effect(
+  "isolates overlapping requests and keeps unsampled requests observable",
+  () =>
+    Effect.gen(function* () {
+      const { request, logs, sent } = yield* observe();
+      const first = "3".repeat(32);
+      const second = "4".repeat(32);
+      yield* Effect.all(
+        [
+          request("/stores?q=private-query", {
+            headers: { traceparent: `00-${first}-1234567890abcdef-01` },
+          }),
+          request("/stores", {
+            headers: { traceparent: `00-${second}-1234567890abcdef-01` },
+          }),
+          request("/admin/session", {
+            headers: {
+              traceparent:
+                "00-55555555555555555555555555555555-1234567890abcdef-00",
+            },
+          }),
+        ],
+        { concurrency: "unbounded" }
+      );
+      assert.lengthOf(logs, 3);
+      assert.strictEqual(
+        logs.find((log) => log.traceId === first)?.attributes["search.active"],
+        true
+      );
+      assert.strictEqual(
+        logs.find((log) => log.traceId === second)?.attributes["search.active"],
+        false
+      );
+      const rejected = logs.find(
+        (log) => log.attributes["http.status"] === 401
+      );
+      assert.include(rejected?.attributes, {
+        operation: "adminSession.me",
+        "error.tag": "Unauthorized",
+      });
+      assert.notProperty(rejected?.attributes ?? {}, "search.active");
+      assert.notInclude(encodeJson(sent), "private-query");
+    })
+);
+
+it.effect("measures the handler and SQL even with tracing disabled", () =>
+  Effect.gen(function* () {
+    const { request, logs } = yield* observe().pipe(
+      Effect.provideService(References.TracerEnabled, false)
+    );
+    yield* request("/stores?q=private-query");
+    assert.lengthOf(logs, 1);
+    assert.include(logs[0]?.attributes, {
+      "db.query.count": 1,
+      "search.active": true,
+      operation: "stores.list",
+      "http.route": "/stores",
+    });
+  })
 );
 
 it.effect("reports failed store searches without SQL or query values", () =>
@@ -213,13 +377,23 @@ it.effect("reports failed store searches without SQL or query values", () =>
     );
     const response = yield* request("/stores?q=private-search");
     assert.strictEqual(response.status, 503);
-    const records = logs;
-    assert.include(records.at(-1)?.attributes, {
+    assert.strictEqual(spans.at(-1)?.status?.code, 2);
+    assert.lengthOf(logs, 1);
+    const [failure] = logs;
+    assert.include(failure?.attributes, {
       "http.status": 503,
+      operation: "stores.list",
+      "http.route": "/stores",
+      "error.tag": "StoresUnavailable",
+      "db.query.count": 1,
+      "search.active": true,
+      dependency: "database",
+      outcome: "server_error",
     });
-    const failure = records.find(
-      (log) => log.attributes.operation === "Stores.list"
-    );
+    assert.notProperty(failure?.attributes ?? {}, "stores.count");
+    assert.include(encodeJson(sent), "deployment.environment.name");
+    assert.include(encodeJson(sent), "effect-bun-starter-api");
+    assert.include(encodeJson(sent), "1.2.3");
     assert.strictEqual(failure?.severityText, "Error");
     assert.include(failure?.attributes, {
       reason: "SqlSyntaxError",
@@ -254,6 +428,31 @@ layer(Layer.merge(Database.layer, TestApp.layer), {
         yield* verifyEmail(email);
         yield* db.insert(admins).values({ userId });
 
+        const healthy = yield* observe();
+        const name = "private-" + SecureRandom.uuidV4Unsafe();
+        const createStore = () =>
+          healthy.request("/stores", {
+            body: encodeJson({ name }),
+            headers: { "content-type": "application/json", cookie },
+            method: "POST",
+          });
+        yield* Effect.addFinalizer(() =>
+          Effect.orDie(db.delete(stores).where(eq(stores.name, name)))
+        );
+        assert.strictEqual((yield* createStore()).status, 201);
+        assert.strictEqual((yield* createStore()).status, 409);
+        assert.lengthOf(healthy.logs, 2);
+        const conflict = healthy.logs.at(-1);
+        assert.include(conflict?.attributes, {
+          "http.status": 409,
+          operation: "adminStores.create",
+          outcome: "client_error",
+          "error.tag": "StoreNameTaken",
+          "account.role": "admin",
+          "db.query.count": 2,
+        });
+        assert.notProperty(conflict?.attributes ?? {}, "dependency");
+        assert.notInclude(encodeJson(healthy.sent), name);
         const readOnly = yield* observe("-c default_transaction_read_only=on");
         const create = yield* readOnly.request("/stores", {
           body: encodeJson({ name: "private-store-name" }),
@@ -266,9 +465,10 @@ layer(Layer.merge(Database.layer, TestApp.layer), {
           method: "DELETE",
         });
         assert.strictEqual(remove.status, 503);
+        assert.lengthOf(readOnly.logs, 2);
         for (const operation of [
-          "AdminStores.create",
-          "AccountAvatar.replace",
+          "adminStores.create",
+          "accountAvatar.remove",
         ]) {
           const error = readOnly.logs.find(
             (log) => log.attributes.operation === operation
@@ -285,16 +485,17 @@ layer(Layer.merge(Database.layer, TestApp.layer), {
         });
         assert.strictEqual(session.status, 503);
         const error = noTables.logs.find(
-          (log) => log.attributes.operation === "Authentication.session"
+          (log) => log.attributes.operation === "adminSession.me"
         );
         assert.include(error?.attributes, { errorType: "AuthReadError" });
         const authResponse = yield* noTables.request("/api/auth/get-session", {
           headers: { cookie },
         });
         assert.strictEqual(authResponse.status, 500);
+        assert.lengthOf(noTables.logs, 2);
         assert.isTrue(
           noTables.logs.some(
-            (log) => log.attributes.operation === "Auth.handler"
+            (log) => log.attributes.operation === "auth.request"
           )
         );
 

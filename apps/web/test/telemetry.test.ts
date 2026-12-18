@@ -19,10 +19,11 @@ it.effect(
         Effect.promise(() => provider.shutdown())
       );
       const tracer = provider.getTracer("web");
-      const span = tracer.startSpan("GET", {
+      const span = tracer.startSpan("private-operation", {
         attributes: {
+          "http.request.method": "GET",
           "url.full":
-            "https://example.com/stores?q=private-query#private-fragment",
+            "https://private-user:private-password@example.com/stores?q=private-query#private-fragment",
           "url.query": "q=private-query&%74oken=private-token",
           "http.url": "https://example.com/verify-email?%74oken=private-token",
           "http.target": "/reset-password/private-path?callbackURL=private-url",
@@ -33,6 +34,7 @@ it.effect(
           "http.response.status_code": 503,
         },
       });
+      span.addEvent("private-event");
       span.recordException({
         message: "private-message",
         stack: "private-stack",
@@ -44,10 +46,9 @@ it.effect(
       const [sent] = exporter.getFinishedSpans();
       assert.isDefined(sent);
       assert.strictEqual(sent.status.code, SpanStatusCode.ERROR);
+      assert.strictEqual(sent.name, "OTHER");
       assert.deepStrictEqual(sent.attributes, {
-        "url.full": "https://example.com/stores",
-        "http.url": "https://example.com/verify-email",
-        "http.target": "/reset-password/:token",
+        "http.request.method": "GET",
         "http.response.status_code": 503,
       });
       const encode = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));

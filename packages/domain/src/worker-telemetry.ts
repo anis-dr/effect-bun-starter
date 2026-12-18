@@ -1,4 +1,15 @@
-import { Config, Effect, Layer, Option, Redacted } from "effect";
+import {
+  Boolean,
+  Config,
+  Effect,
+  Layer,
+  Logger,
+  Option,
+  Predicate,
+  Schema,
+  Redacted,
+  References,
+} from "effect";
 import { FetchHttpClient } from "effect/http";
 import {
   OtlpLogger,
@@ -7,35 +18,41 @@ import {
   OtlpTracer,
 } from "effect/observability";
 
-// The HTTP bridge has already seen the original URL, and database errors
-// can reappear as status text or events. Apply the policy at serialization,
-// including spans started outside the router.
-const fields = new Set([
-  "http.method",
-  "http.status",
-  "http.request.method",
-  "http.response.status_code",
-  "effect.sql.method",
-  "operation",
-  "errorType",
-  "reason",
-  "retryable",
-  "sqlState",
-]);
+import { fieldChecks, knownOperation, safeMethod } from "./request-event.js";
 
+// The bridge and driver see raw data before our application does. Drop
+// everything except the request record and specific diagnostic fields.
+function allowed({ key, value }: OtlpResource.KeyValue) {
+  return (
+    fieldChecks.get(key)?.(
+      value.stringValue ?? value.intValue ?? value.boolValue
+    ) === true
+  );
+}
 const attributes = (entries: OtlpResource.KeyValue[]) =>
-  entries.filter(({ key }) => fields.has(key));
+  entries.filter(allowed);
 
-const messages = new Set([
-  "api.response",
-  "web.response",
-  "Dependency failed",
-  "Authentication request failed",
-  "Link email failed",
-  "Image file not removed",
-  "system.health",
-  "system.ping",
-]);
+const isEvent = Schema.is(
+  Schema.Literals(["request.completed", "Link email failed"])
+);
+
+// OTLP represents both SERVER span kind and ERROR status with code 2.
+// Translating an exception to an HTTP response makes the Effect succeed.
+const serverKind = 2;
+const errorStatus = 2;
+function spanStatus(span: OtlpTracer.ScopeSpan["spans"][number]) {
+  if (
+    span.kind === serverKind &&
+    span.attributes.some(
+      ({ key, value }) =>
+        key === "http.response.status_code" &&
+        Predicate.isNumber(value.intValue) &&
+        value.intValue >= 500
+    )
+  )
+    return errorStatus;
+  return span.status.code;
+}
 
 const sanitize = (
   json: OtlpSerialization.OtlpSerialization["Service"]
@@ -48,7 +65,7 @@ const sanitize = (
         scopeLogs: resource.scopeLogs.map((scope) => ({
           ...scope,
           logRecords: (scope.logRecords ?? [])
-            .filter((log) => messages.has(log.body?.stringValue ?? ""))
+            .filter((log) => isEvent(log.body?.stringValue ?? ""))
             .map((log) => ({ ...log, attributes: attributes(log.attributes) })),
         })),
       })),
@@ -63,7 +80,7 @@ const sanitize = (
             ...span,
             name: operationName(span.name),
             attributes: attributes(span.attributes),
-            status: { code: span.status.code },
+            status: { code: spanStatus(span) },
             events: [],
             links: [],
           })),
@@ -72,22 +89,76 @@ const sanitize = (
     }),
 });
 
-// Keep named Effect operations and HTTP verbs. Driver spans sometimes
-// use the database name or the complete statement as their name.
+// Never infer safe names from a pattern. Both SQL and a user-provided
+// path can look like an operation.
+const childSpans = new Set([
+  "db.query",
+  "AccountAvatar.readImage",
+  "AccountAvatar.replace",
+  "Auth.userId",
+  "Authentication.authenticate",
+  "Email.render",
+  "Email.renderResetPassword",
+  "Email.renderVerifyEmail",
+  "Mailer.send",
+  "Image.store",
+  "Image.removeBytes",
+  "Image.removeFile",
+  "ImageProcessor.process",
+]);
 function operationName(name: string) {
-  if (
-    /^(?:[A-Za-z]+\.[A-Za-z]+|GET|POST|PUT|DELETE|HEAD|OPTIONS|PATCH)$/u.test(
-      name
-    )
-  )
+  if (knownOperation(name) || childSpans.has(name) || safeMethod(name) === name)
     return name;
   return "operation";
 }
 
+function format({ date, logLevel, fiber, message }: Logger.Options<unknown>) {
+  const time = date.toISOString().slice(11, 23);
+  const prefix = [time, logLevel.toUpperCase()];
+  const trace = fiber.cache.span?.traceId;
+  if (!Array.isArray(message) || message[0] !== "request.completed") {
+    const background = [...prefix, "Auth.mailLink", "failed"];
+    if (trace) background.push(`trace_id=${trace}`);
+    return background.join(" ");
+  }
+  const {
+    service,
+    operation,
+    "http.method": method,
+    "http.route": route,
+    "http.status": status,
+    duration_ms: elapsed,
+    outcome,
+    ...rest
+  } = fiber.getRef(References.CurrentLogAnnotations);
+  const line = [
+    ...prefix,
+    service,
+    operation,
+    method,
+    route,
+    status,
+    `${String(elapsed)}ms`,
+    outcome,
+  ];
+  for (const [key, value] of Object.entries(rest)) {
+    if (fieldChecks.get(key)?.(value)) line.push(`${key}=${String(value)}`);
+  }
+  if (trace && logLevel !== "Info") line.push(`trace_id=${trace}`);
+  return line.join(" ");
+}
+const consoleLine = Logger.make(format).pipe(Logger.withConsoleLog);
+const eventLogger = (logger: Logger.Logger<unknown, void>) =>
+  Logger.make(function write(options) {
+    if (Array.isArray(options.message) && isEvent(options.message[0]))
+      logger.log(options);
+  });
+
 export const exporterLayer = (
   service: "api" | "web",
   endpoint: string,
-  authorization: Option.Option<Redacted.Redacted<string>>
+  authorization: Option.Option<Redacted.Redacted<string>>,
+  identity: { readonly environment: string; readonly version: string }
 ) => {
   const base = endpoint.replace(/\/+$/u, "");
   const headers = Option.match(authorization, {
@@ -95,7 +166,11 @@ export const exporterLayer = (
     onSome: (value) => ({ authorization: Redacted.value(value) }),
   });
   const common = {
-    resource: { serviceName: `effect-bun-starter-${service}` },
+    resource: {
+      serviceName: `effect-bun-starter-${service}`,
+      serviceVersion: identity.version,
+      attributes: { "deployment.environment.name": identity.environment },
+    },
     headers,
     // Each request owns the layer. Closing its scope flushes both buffers.
     exportInterval: "1 hour",
@@ -106,7 +181,7 @@ export const exporterLayer = (
     OtlpLogger.layer({
       ...common,
       url: base + "/v1/logs",
-      mergeWithExisting: true,
+      mergeWithExisting: identity.environment === "development",
     })
   ).pipe(
     Layer.updateService(OtlpSerialization.OtlpSerialization, sanitize),
@@ -119,15 +194,29 @@ export const exporterLayer = (
 export const workerTelemetryLayer = (service: "api" | "web") =>
   Layer.unwrap(
     Effect.gen(function* workerTelemetry() {
+      const environment = yield* Config.NonEmptyString("TELEMETRY_ENVIRONMENT");
+      const version = yield* Config.NonEmptyString("TELEMETRY_VERSION");
+      const consoleLayer = Logger.layer([
+        eventLogger(
+          Boolean.match(environment === "development", {
+            onTrue: () => consoleLine,
+            onFalse: () => Logger.consoleJson,
+          })
+        ),
+      ]);
       const endpoint = yield* Config.option(
         Config.NonEmptyString("TELEMETRY_ENDPOINT")
       );
-      if (Option.isNone(endpoint)) return Layer.empty;
+      if (Option.isNone(endpoint)) return consoleLayer;
       const authorization = yield* Config.option(
         Config.Redacted("TELEMETRY_AUTHORIZATION")
       );
-      return exporterLayer(service, endpoint.value, authorization).pipe(
-        Layer.provide(FetchHttpClient.layer)
+      return exporterLayer(service, endpoint.value, authorization, {
+        environment,
+        version,
+      }).pipe(
+        Layer.provide(FetchHttpClient.layer),
+        Layer.provide(consoleLayer)
       );
     }).pipe(Effect.orDie)
   );

@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./request-event": "./src/request-event.ts",
     "./telemetry": "./src/telemetry.ts",
     "./worker-telemetry": "./src/worker-telemetry.ts"
   },

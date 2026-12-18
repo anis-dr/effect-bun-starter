@@ -55,7 +55,7 @@ Alchemy captures verification and password-reset mail locally. Its development c
 - **Theme:** light, dark or system, stored in a cookie and rendered on the server, so reloads don't flash.
 - **Forms:** TanStack Form with Effect Schema validation, errors after blur or submit, API refusals shown on their field, and focus moved to what needs attention.
 - **Security:** server functions forward the session cookie to the API and reject cross-site calls (`createCsrfMiddleware`); `?redirect=` targets must stay on the site.
-- **Telemetry:** Both Workers log the response status. Optional OTLP export covers server traces and logs, with a separate public destination for browser traces. See [telemetry setup](docs/deployment.md#telemetry).
+- **Telemetry:** Each Worker logs one completion per request, with operation, status, timing and safe context. An optional OpenTelemetry collector receives correlated server logs and traces. Browser traces use a separate public endpoint. See [telemetry setup](docs/deployment.md#telemetry).
 - **Editor:** `.zed/settings.json` runs tsgo as the primary language server and vtsls for refactors.
 
 ## Included stack

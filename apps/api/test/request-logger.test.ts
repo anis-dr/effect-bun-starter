@@ -6,13 +6,28 @@ import { HttpApiError } from "effect/http-api";
 import { requestLogger } from "../src/request-logger.js";
 
 it.effect.each([
-  [500, "Error", Effect.die(new Error("private"))],
-  [409, "Warn", Effect.fail(new HttpApiError.Conflict())],
+  [
+    500,
+    "Error",
+    { outcome: "server_error", "error.tag": "InternalError" },
+    Effect.die(new Error("private")),
+  ],
+  [
+    409,
+    "Warn",
+    { outcome: "client_error" },
+    Effect.fail(new HttpApiError.Conflict()),
+  ],
 ] satisfies ReadonlyArray<
-  readonly [number, string, Effect.Effect<never, unknown>]
+  readonly [
+    number,
+    string,
+    Record<string, string>,
+    Effect.Effect<never, unknown>,
+  ]
 >)(
   "logs the final %s without the URL, headers or failure",
-  ([status, level, failed]) =>
+  ([status, level, expected, failed]) =>
     Effect.gen(function* () {
       const logs: unknown[] = [];
       const logger = Logger.make(({ message, logLevel, cause, fiber }) => {
@@ -35,10 +50,18 @@ it.effect.each([
       assert.strictEqual(response.status, status);
       assert.deepStrictEqual(logs, [
         {
-          message: ["api.response"],
+          message: ["request.completed"],
           logLevel: level,
           causes: [],
-          annotations: { "http.method": "GET", "http.status": status },
+          annotations: {
+            service: "api",
+            "http.method": "GET",
+            "http.route": "*",
+            "http.status": status,
+            operation: "http.unmatched",
+            duration_ms: 0,
+            ...expected,
+          },
         },
       ]);
     })

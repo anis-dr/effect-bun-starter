@@ -6,10 +6,11 @@ import {
   stores,
 } from "@effect-bun-starter/database";
 import { Api, StoresUnavailable } from "@effect-bun-starter/domain";
+import { recordDetails } from "@effect-bun-starter/domain/request-event";
 import { Effect, Option } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { unavailable } from "../../dependency-failure.js";
+import { captureDependency, measureQuery } from "../../dependency-failure.js";
 
 export const storesLayer = HttpApiBuilder.group(Api, "stores", (handlers) =>
   handlers.handle("list", ({ query }) =>
@@ -19,6 +20,7 @@ export const storesLayer = HttpApiBuilder.group(Api, "stores", (handlers) =>
         Option.filter((text) => text.length > 0)
       );
 
+      yield* recordDetails({ "search.active": Option.isSome(search) });
       return yield* db
         .select({
           id: stores.id,
@@ -37,19 +39,13 @@ export const storesLayer = HttpApiBuilder.group(Api, "stores", (handlers) =>
           asc(stores.name)
         )
         .pipe(
-          Effect.catch(
-            unavailable(
-              "Stores.list",
-              () => new StoresUnavailable({ message: "Stores unavailable" })
-            )
-          )
+          measureQuery,
+          Effect.tapError(captureDependency),
+          Effect.mapError(
+            () => new StoresUnavailable({ message: "Stores unavailable" })
+          ),
+          Effect.tap((rows) => recordDetails({ "stores.count": rows.length }))
         );
-    }).pipe(
-      Effect.withSpan("stores.list", {
-        attributes: {
-          "http.route": "/stores",
-        },
-      })
-    )
+    })
   )
 );

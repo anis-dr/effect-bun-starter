@@ -23,7 +23,10 @@ layer(
 )((it) => {
   it.effect("isolates local defaults from production", () =>
     Effect.gen(function* () {
-      assert.deepStrictEqual(yield* telemetryBindings, {});
+      assert.deepStrictEqual(yield* telemetryBindings, {
+        TELEMETRY_ENVIRONMENT: "development",
+        TELEMETRY_VERSION: "local",
+      });
       assert.deepStrictEqual(yield* browserTraceBinding, {});
       const db = yield* databaseOrigin(true);
       assert.strictEqual(db.port, 5437);
@@ -88,6 +91,7 @@ layer(
   configLayer({
     TELEMETRY_ENDPOINT: "http://localhost:4318",
     PRODUCTION_TELEMETRY_ENDPOINT: "https://collector.example.com",
+    PRODUCTION_VERSION: "1.2.3",
     PRODUCTION_TELEMETRY_AUTHORIZATION: "Bearer example",
     PRODUCTION_BROWSER_TRACE_URL: "https://browser.example.com/v1/traces",
   })
@@ -98,6 +102,8 @@ layer(
         VITE_BROWSER_TRACE_URL: "https://browser.example.com/v1/traces",
       });
       const bindings = yield* telemetryBindings;
+      assert.strictEqual(bindings.TELEMETRY_VERSION, "1.2.3");
+      assert.strictEqual(bindings.TELEMETRY_ENVIRONMENT, "production");
       assert("TELEMETRY_ENDPOINT" in bindings);
       assert("TELEMETRY_AUTHORIZATION" in bindings);
       assert.strictEqual(

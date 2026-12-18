@@ -187,7 +187,10 @@ const run = Effect.gen(function* smoke() {
       "Search did not render in the initial HTML"
     );
   }
-  const empty = yield* request(web + "/en?q=" + probe, 200);
+  const pageTrace = SecureRandom.uuidV4Unsafe().replaceAll("-", "");
+  const empty = yield* request(web + "/en?q=" + probe, 200, {
+    headers: { traceparent: `00-${pageTrace}-1234567890abcdef-01` },
+  });
   yield* check(
     !(yield* Effect.promise(() => empty.text())).includes(`>${name}<`),
     "Search ignored the query"
@@ -259,18 +262,58 @@ const run = Effect.gen(function* smoke() {
   yield* post("/api/auth/reset-password", { token, newPassword });
   yield* request(api + "/admin/session", 401, { headers });
   yield* post("/api/auth/sign-in/email", { email, password: newPassword });
-  yield* request(api + "/missing?q=" + probe, 404);
+  const traceId = SecureRandom.uuidV4Unsafe().replaceAll("-", "");
+  yield* request(api + "/missing?q=" + probe, 404, {
+    headers: { traceparent: `00-${traceId}-1234567890abcdef-01` },
+  });
   yield* request(web + "/en/not-found?q=" + probe, 404);
   // The Alchemy supervisor forwards Worker output asynchronously.
   const logPath = yield* Config.String("STACK_LOG");
   const log = yield* fs.readFileString(logPath).pipe(
     Effect.filterOrFail(
       (text) =>
-        /web\.response.{0,100}http\.status\D+404/u.test(text) &&
-        /api\.response[\s\S]{0,200}http\.status\D+404/u.test(text),
+        /WARN web http\.unmatched GET \* 404 \d+ms client_error .*trace_id=[a-f0-9]{32}/u.test(
+          text
+        ) &&
+        /WARN api http\.unmatched GET \* 404 \d+ms client_error .*trace_id=[a-f0-9]{32}/u.test(
+          text
+        ),
       () => "Missing Worker response logs"
     ),
     Effect.retry({ schedule: Schedule.spaced("100 millis"), times: 30 })
+  );
+  const records = log.split("\n");
+  // An anonymous render looks up its role through the API. Its 401 log
+  // must carry the incoming page trace even without a configured collector.
+  yield* check(
+    records.filter(
+      (line) =>
+        line.includes("adminSession.me GET /admin/session 401 ") &&
+        line.includes(`trace_id=${pageTrace}`)
+    ).length === 1,
+    "Missing web-to-API trace propagation"
+  );
+  yield* check(
+    records.filter((line) => line.includes(`trace_id=${traceId}`)).length ===
+      1 &&
+      records.filter(
+        (line) =>
+          line.includes("adminStores.create POST /stores 409 ") &&
+          line.includes("error.tag=StoreNameTaken")
+      ).length === 1 &&
+      records.filter(
+        (line) =>
+          line.includes("web web.stores GET /:locale 200 ") &&
+          line.includes("search.active=true") &&
+          line.includes("stores.count=1")
+      ).length === 2 &&
+      records.some(
+        (line) =>
+          line.includes("api stores.list GET /stores 200 ") &&
+          line.includes("db.query.count=1")
+      ) &&
+      !/Dependency failed|api\.response|web\.response/u.test(log),
+    "Expected one completion per request with safe operation-specific details"
   );
   const privateValues = [
     token,

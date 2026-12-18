@@ -10,7 +10,11 @@ import { Effect, Match, Option, Stream } from "effect";
 import { Multipart } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { unavailable } from "../../dependency-failure.js";
+import {
+  captureDependency,
+  measureQuery,
+  translateDependency,
+} from "../../dependency-failure.js";
 import { FileStorage } from "../../file-storage.js";
 import {
   removeImageBytes,
@@ -78,7 +82,11 @@ const replaceAvatar = Effect.fn("AccountAvatar.replace")(function* (
       key: previous.key,
       variantWidths: previous.variantWidths,
     })
-    .pipe(Effect.catch(unavailable("AccountAvatar.replace", failure)));
+    .pipe(
+      measureQuery,
+      Effect.tapError(captureDependency),
+      Effect.mapError(failure)
+    );
   yield* Option.fromUndefinedOr(replaced).pipe(
     Option.flatMap(({ key, variantWidths }) =>
       Option.all({
@@ -145,18 +153,15 @@ export const accountAvatarLayer = HttpApiBuilder.group(
               )
             )
           ).pipe(
-            Effect.catchTags({
-              ImageServiceError: unavailable("ImageProcessor.process", failure),
-              FileStorageError: unavailable("AccountAvatar.store", failure),
-            })
+            Effect.catchTag(
+              ["ImageServiceError", "FileStorageError"],
+              translateDependency(failure)
+            )
           );
           return { image };
-        }).pipe(Effect.withSpan("AccountAvatar.set"))
+        })
       )
       .handle("remove", () =>
-        replaceAvatar(Option.none()).pipe(
-          Effect.uninterruptible,
-          Effect.withSpan("AccountAvatar.remove")
-        )
+        replaceAvatar(Option.none()).pipe(Effect.uninterruptible)
       )
 );

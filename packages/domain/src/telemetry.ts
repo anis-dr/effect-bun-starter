@@ -5,32 +5,13 @@ import {
 } from "@opentelemetry/sdk-trace-base";
 import { Predicate } from "effect";
 
-import { redactAuthTokens } from "./redact-auth-tokens.js";
+import { safeMethod } from "./request-event.js";
 
-export const telemetryUrl = (url: string) =>
-  redactAuthTokens(url.replace(/[?#].*$/su, ""));
-
-// Keep routing, timing and outcome data. New instrumentation must opt in:
-// headers, raw queries, SQL and exception attributes can all carry user data.
-const allowedAttributes = new Set([
-  "db.system.name",
-  "effect.fiber.interrupted",
-  "effect.sql.method",
-  "email.transport",
-  "http.method",
-  "http.request.method",
-  "http.response.status_code",
-  "http.route",
-  "http.status_code",
-  "http.target",
-  "http.url",
-  "server.address",
-  "server.port",
-  "tanstack.start.handler.type",
-  "url.full",
-  "url.path",
-  "url.scheme",
-]);
+// Fetch instrumentations use both the original and the stable semantic
+// conventions. Export the method and status only. Complete URLs, path
+// segments, arbitrary span names and event names can contain credentials.
+const methods = new Set(["http.method", "http.request.method"]);
+const statuses = new Set(["http.status_code", "http.response.status_code"]);
 
 /** Queue only the public span fields. Effect also records causes as status
  * messages and exception events, independently of the span attributes. */
@@ -38,10 +19,9 @@ export class SafeSpanProcessor extends BatchSpanProcessor {
   override onEnd(span: ReadableSpan) {
     const safe: ReadableSpan["attributes"] = {};
     for (const [key, value] of Object.entries(span.attributes)) {
-      if (!allowedAttributes.has(key)) continue;
-      if (Predicate.isString(value)) safe[key] = telemetryUrl(value);
-      else if (Predicate.isNumber(value) || Predicate.isBoolean(value))
-        safe[key] = value;
+      if (methods.has(key) && Predicate.isString(value))
+        safe[key] = safeMethod(value);
+      if (statuses.has(key) && Predicate.isNumber(value)) safe[key] = value;
     }
 
     const context = span.spanContext();
@@ -53,14 +33,11 @@ export class SafeSpanProcessor extends BatchSpanProcessor {
       duration: span.duration,
       ended: span.ended,
       endTime: span.endTime,
-      events: span.events.map(({ name, time }) => ({
-        name: telemetryUrl(name),
-        time,
-      })),
+      events: [],
       instrumentationScope: span.instrumentationScope,
       kind: span.kind,
-      links: span.links.map(({ context }) => ({ context })),
-      name: telemetryUrl(span.name),
+      links: [],
+      name: safeMethod(span.name),
       ...(span.parentSpanContext && {
         parentSpanContext: span.parentSpanContext,
       }),

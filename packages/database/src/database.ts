@@ -1,3 +1,4 @@
+import { SqlState } from "@effect-bun-starter/domain/request-event";
 import { PgClient } from "@effect/sql-pg";
 import * as PgDrizzle from "drizzle-orm/effect-postgres";
 import { Cause, Config, Context, Effect, Layer, Option, Schema } from "effect";
@@ -44,7 +45,7 @@ const sqlErrorOf = (error: QueryFailure) => {
 
 const hasSqlState = Schema.is(
   Schema.Struct({
-    code: Schema.String.check(Schema.isPattern(/^[0-9A-Z]{5}$/u)),
+    code: SqlState,
   })
 );
 

@@ -153,11 +153,28 @@ const collector = Effect.fn("Resources.collector")(function* (
 export const telemetryBindings = Effect.gen(function* telemetryBindings() {
   const dev = yield* ALCHEMY_DEV;
   const endpoint = yield* collector(dev, "TELEMETRY_ENDPOINT");
-  if (Option.isNone(endpoint)) return {};
+  const version = yield* Boolean.match(dev, {
+    onTrue: () => Effect.succeed("local"),
+    onFalse: () =>
+      Config.schema(
+        Schema.String.check(
+          Schema.isPattern(/^(?:[0-9a-f]{7,40}|[0-9]+\.[0-9]+\.[0-9]+)$/u)
+        ),
+        "PRODUCTION_VERSION"
+      ),
+  });
+  const identity = {
+    TELEMETRY_ENVIRONMENT: Boolean.match(dev, {
+      onTrue: () => "development",
+      onFalse: () => "production",
+    }),
+    TELEMETRY_VERSION: version,
+  };
+  if (Option.isNone(endpoint)) return identity;
   const credentials = yield* Config.option(
     Config.Redacted(setting(dev, "TELEMETRY_AUTHORIZATION"))
   );
-  const bindings = { TELEMETRY_ENDPOINT: endpoint.value };
+  const bindings = { ...identity, TELEMETRY_ENDPOINT: endpoint.value };
   return Option.match(credentials, {
     onNone: () => bindings,
     onSome: (secret) => ({ ...bindings, TELEMETRY_AUTHORIZATION: secret }),

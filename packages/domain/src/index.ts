@@ -1,5 +1,4 @@
-export { logHttpResponse } from "./http-response-log.js";
-export { Api } from "./api/api.js";
+export { Api, RequestOperation } from "./api/api.js";
 export { redactAuthTokens } from "./redact-auth-tokens.js";
 export { StoreId } from "./entity-ids.js";
 export {

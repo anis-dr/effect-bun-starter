@@ -1,8 +1,21 @@
-import { type Auth, authRoutesLayer } from "@effect-bun-starter/auth";
+import { Auth } from "@effect-bun-starter/auth";
 import type { Database } from "@effect-bun-starter/database";
 import { Api } from "@effect-bun-starter/domain";
+import {
+  recordDetails,
+  routes,
+  withOperation,
+} from "@effect-bun-starter/domain/request-event";
 import { Platform } from "alchemy/Http";
-import { ByteSize, Context, Effect, Layer, type Scope, Tracer } from "effect";
+import {
+  Boolean,
+  ByteSize,
+  Context,
+  Effect,
+  Layer,
+  type Scope,
+  Tracer,
+} from "effect";
 import type { SecureRandom } from "effect/crypto";
 import { HttpIncomingMessage, HttpMiddleware, HttpRouter } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
@@ -16,7 +29,7 @@ import { type FileStorage, uploadsRouteLayer } from "./file-storage.js";
 import type { ImageProcessor } from "./image-processor.js";
 import { storesLayer } from "./public/stores/stores-handlers.js";
 import { systemLayer } from "./public/system/system-handlers.js";
-import { requestLogger } from "./request-logger.js";
+import { operationLayer, requestLogger } from "./request-logger.js";
 
 const apiLayer = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(systemLayer),
@@ -25,7 +38,28 @@ const apiLayer = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(adminSessionLayer),
   Layer.provide(adminAdminsLayer),
   Layer.provide(accountAvatarLayer),
-  Layer.provide(authenticationLayer)
+  Layer.provide(authenticationLayer),
+  Layer.provide(operationLayer)
+);
+
+const authFailure = recordDetails({
+  dependency: "auth",
+  errorType: "AuthError",
+});
+const authRoutesLayer = HttpRouter.add(
+  "*",
+  routes.auth.route,
+  Auth.pipe(
+    Effect.flatMap((auth) => auth.handle),
+    Effect.tapCause(() => authFailure),
+    Effect.tap(({ status }) =>
+      Boolean.match(status >= 500, {
+        onTrue: () => authFailure,
+        onFalse: () => Effect.void,
+      })
+    ),
+    withOperation(routes.auth)
+  )
 );
 
 type Services =

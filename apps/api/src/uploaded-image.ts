@@ -3,6 +3,7 @@ import {
   files,
   type WithSubqueryWithSelection,
 } from "@effect-bun-starter/database";
+import { recordDetails } from "@effect-bun-starter/domain/request-event";
 import { Array, Effect, Option } from "effect";
 import { SecureRandom } from "effect/crypto";
 
@@ -82,10 +83,9 @@ const removeFile = Effect.fn("Image.removeFile")(function* (
   storage: FileStorage["Service"],
   key: string
 ) {
-  yield* storage.remove(key).pipe(
-    Effect.catch(() => Effect.logWarning("Image file not removed")),
-    Effect.annotateLogs({ operation: "FileStorage.remove" })
-  );
+  yield* storage
+    .remove(key)
+    .pipe(Effect.catch(() => recordDetails({ "cleanup.failed": true })));
 });
 
 /** Removes an image's bytes and copies once no row links them; bytes left
