@@ -1,6 +1,6 @@
 import { PgClient } from "@effect/sql-pg";
 import * as PgDrizzle from "drizzle-orm/effect-postgres";
-import { Cause, Config, Context, Effect, Layer, Option } from "effect";
+import { Cause, Config, Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlError } from "effect/sql";
 
 export type DatabaseClient = PgDrizzle.EffectPgDatabase & {
@@ -28,17 +28,34 @@ export class Database extends Context.Service<Database, DatabaseClient>()(
   ).pipe(Layer.provide(pgClientLayer));
 }
 
-/** True when a query failed on the named unique constraint. */
-export const isUniqueViolation = (
-  error: { readonly cause?: unknown },
-  constraint: string
-) => {
-  if (!Cause.isCause(error.cause)) return false;
-  const sqlError = Cause.findErrorOption(error.cause);
-  return (
-    Option.isSome(sqlError) &&
-    SqlError.isSqlError(sqlError.value) &&
-    sqlError.value.reason._tag === "UniqueViolation" &&
-    sqlError.value.reason.constraint === constraint
-  );
+type QueryFailure = { readonly cause?: unknown };
+
+const sqlErrorOf = ({ cause }: QueryFailure) => {
+  if (!Cause.isCause(cause)) return Option.none<SqlError.SqlError>();
+  return Cause.findErrorOption(cause).pipe(Option.filter(SqlError.isSqlError));
 };
+
+const hasSqlState = Schema.is(
+  Schema.Struct({
+    code: Schema.String.check(Schema.isPattern(/^[0-9A-Z]{5}$/u)),
+  })
+);
+
+/** Only a PostgreSQL SQLSTATE is safe to copy from a driver error. */
+export const databaseErrorMetadata = (error: QueryFailure) =>
+  Option.match(sqlErrorOf(error), {
+    onNone: () => ({}),
+    onSome: ({ reason, isRetryable }) => ({
+      reason: reason._tag,
+      retryable: isRetryable,
+      ...(hasSqlState(reason.cause) && { sqlState: reason.cause.code }),
+    }),
+  });
+
+/** True when a query failed on the named unique constraint. */
+export const isUniqueViolation = (error: QueryFailure, constraint: string) =>
+  Option.exists(
+    sqlErrorOf(error),
+    ({ reason }) =>
+      reason._tag === "UniqueViolation" && reason.constraint === constraint
+  );

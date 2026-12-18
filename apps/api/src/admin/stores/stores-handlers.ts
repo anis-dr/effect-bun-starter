@@ -1,5 +1,6 @@
 import {
   Database,
+  type DatabaseQueryError,
   isUniqueViolation,
   stores,
 } from "@effect-bun-starter/database";
@@ -12,19 +13,12 @@ import {
 import { Effect, Match, Option } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-const unavailable = () =>
-  new StoresUnavailable({ message: "Stores unavailable" });
+import { unavailable } from "../../dependency-failure.js";
 
-/** Logs a database failure and answers 503. */
-const failUnavailable = Effect.fn("AdminStores.unavailable")(function* (
-  cause: unknown
-) {
-  yield* Effect.logError("Store insert failed", cause);
-  return yield* unavailable();
-});
+const failure = () => new StoresUnavailable({ message: "Stores unavailable" });
 
 /** A failed insert: a taken name is 409, anything else is 503. */
-const createFailure = <E extends { readonly cause?: unknown }>(error: E) =>
+const createFailure = (error: DatabaseQueryError) =>
   Match.value(error).pipe(
     Match.when(
       (conflict) => isUniqueViolation(conflict, "stores_name_key"),
@@ -33,7 +27,7 @@ const createFailure = <E extends { readonly cause?: unknown }>(error: E) =>
           new StoreNameTaken({ message: "Another store has this name" })
         )
     ),
-    Match.orElse(failUnavailable)
+    Match.orElse(unavailable("AdminStores.create", failure))
   );
 
 export const adminStoresLayer = HttpApiBuilder.group(
@@ -50,7 +44,7 @@ export const adminStoresLayer = HttpApiBuilder.group(
           .returning({ id: stores.id, name: stores.name })
           .pipe(Effect.catch(createFailure));
         return yield* Option.fromUndefinedOr(store).pipe(
-          Effect.fromOption(unavailable)
+          Effect.fromOption(failure)
         );
       }).pipe(Effect.withSpan("AdminStores.create"))
     )

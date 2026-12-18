@@ -7,6 +7,7 @@ import {
 import { Effect, FileSystem, Option } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
+import { unavailable } from "../../dependency-failure.js";
 import { FileStorage } from "../../file-storage.js";
 import {
   removeImageBytes,
@@ -17,13 +18,8 @@ import {
 /** Avatar copies: 128 px for lists at 2x, 256 px for a profile at 2x. */
 const avatarWidths = [128, 256];
 
-/** Logs a storage or database failure and answers 503. */
-const unavailable = Effect.fn("AccountAvatar.unavailable")(function* (
-  cause: unknown
-) {
-  yield* Effect.logError("Avatar dependency failed", cause);
-  return yield* new AccountUnavailable({ message: "Account unavailable" });
-});
+const failure = () =>
+  new AccountUnavailable({ message: "Account unavailable" });
 
 /** The account's row and current avatar file, locked for update: the
  * update that uses it replaces the avatar it read, so two uploads at once
@@ -79,7 +75,7 @@ const replaceAvatar = Effect.fn("AccountAvatar.replace")(function* (
       key: previous.key,
       variantWidths: previous.variantWidths,
     })
-    .pipe(Effect.catch(unavailable));
+    .pipe(Effect.catch(unavailable("AccountAvatar.replace", failure)));
   yield* Option.fromUndefinedOr(replaced).pipe(
     Option.flatMap(({ key, variantWidths }) =>
       Option.all({
@@ -102,7 +98,7 @@ export const accountAvatarLayer = HttpApiBuilder.group(
           const fs = yield* FileSystem.FileSystem;
           const bytes = yield* fs
             .readFile(payload.image.path)
-            .pipe(Effect.catch(unavailable));
+            .pipe(Effect.catch(unavailable("AccountAvatar.read", failure)));
           // Until the update links the new image, `storeImage` removes its
           // bytes on any failure or interruption.
           // ponytail: the URL is written once; rewrite `user.image` if UPLOADS_URL ever moves.
@@ -112,7 +108,12 @@ export const accountAvatarLayer = HttpApiBuilder.group(
                 replaceAvatar(Option.some({ image: url, stored }))
               )
             )
-          ).pipe(Effect.catchTag("FileStorageError", unavailable));
+          ).pipe(
+            Effect.catchTag(
+              "FileStorageError",
+              unavailable("AccountAvatar.store", failure)
+            )
+          );
           return { image };
         }).pipe(Effect.withSpan("AccountAvatar.set"))
       )

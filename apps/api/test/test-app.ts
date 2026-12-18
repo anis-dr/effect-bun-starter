@@ -64,7 +64,7 @@ const fileStorageTestLayer = Layer.unwrap(
   )
 );
 
-const testAppLayer = appLayer.pipe(
+export const testAppLayer = appLayer.pipe(
   Layer.provideMerge(fileStorageTestLayer),
   Layer.provideMerge(ImageProcessor.layerBun),
   Layer.provideMerge(Database.layer),

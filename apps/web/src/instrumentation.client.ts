@@ -1,13 +1,11 @@
 import "@tanstack/react-start/client-only";
+import { SafeSpanProcessor } from "@effect-bun-starter/domain/telemetry";
 import { ZoneContextManager } from "@opentelemetry/context-zone";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { registerInstrumentations } from "@opentelemetry/instrumentation";
 import { FetchInstrumentation } from "@opentelemetry/instrumentation-fetch";
 import { resourceFromAttributes } from "@opentelemetry/resources";
-import {
-  BatchSpanProcessor,
-  WebTracerProvider,
-} from "@opentelemetry/sdk-trace-web";
+import { WebTracerProvider } from "@opentelemetry/sdk-trace-web";
 import {
   ATTR_DEPLOYMENT_ENVIRONMENT_NAME,
   ATTR_SERVICE_NAME,
@@ -68,7 +66,7 @@ export const startBrowserTelemetry = () => {
       [ATTR_SERVICE_VERSION]: serviceVersion,
     }),
     spanProcessors: [
-      new BatchSpanProcessor(
+      new SafeSpanProcessor(
         new OTLPTraceExporter({
           url: traceUrl,
         })

@@ -93,9 +93,8 @@ const makeAuth = Effect.gen(function* makeAuth() {
           url,
         }).pipe(
           Effect.flatMap((email) => mailer.send(account.email, email)),
-          Effect.catchCause((cause) =>
-            Effect.logError("Link email failed", cause)
-          ),
+          Effect.catchCause(() => Effect.logError("Link email failed")),
+          Effect.annotateLogs({ operation: "Auth.mailLink" }),
           Effect.forkDetach,
           Effect.asVoid
         )
@@ -120,6 +119,10 @@ const makeAuth = Effect.gen(function* makeAuth() {
       sendOnSignUp: true,
       sendVerificationEmail: mailLink(renderVerifyEmail),
     },
+    // The default logger and the router's fallback console error can
+    // both print database exceptions. Let the HTTP boundary report them.
+    logger: { disabled: true },
+    onAPIError: { throw: true },
     secret: config.secret,
     trustedOrigins: config.trustedOrigins,
   });

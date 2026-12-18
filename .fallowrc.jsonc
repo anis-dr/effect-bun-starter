@@ -26,7 +26,7 @@
       {
         "name": "services",
         "patterns": [
-          "apps/api/src/{authentication-middleware,file-storage,image-processor,uploaded-image}.ts",
+          "apps/api/src/{authentication-middleware,dependency-failure,file-storage,image-processor,request-logger,uploaded-image}.ts",
         ],
       },
       {
