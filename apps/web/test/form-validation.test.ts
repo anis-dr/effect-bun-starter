@@ -40,30 +40,45 @@ it("trims names and emails but preserves password whitespace", () => {
   );
 });
 
-it("checks new passwords on sign-up and reset without locking out existing accounts", () => {
-  const credentials = {
-    email: "ada@example.com",
-    name: "Ada",
-    password: "short",
-  };
+it("accepts a local domain for admin lookup and requires a dotted domain for auth", () => {
+  const email = "ada@local";
+  const account = { email, name: "Ada", password: "test password" };
+  assert.deepStrictEqual(Schema.decodeSync(AppointAdminRequest)({ email }), {
+    email,
+  });
+  for (const schema of [accountForms.signIn, accountForms.signUp]) {
+    assert.deepStrictEqual(Schema.decodeOption(schema)(account), Option.none());
+  }
   assert.deepStrictEqual(
-    Schema.decodeSync(accountForms.signIn)(credentials),
-    credentials
+    Schema.decodeOption(ForgotPasswordRequest)({ email }),
+    Option.none()
   );
-  for (const password of ["short", "p".repeat(129)]) {
-    assert.deepStrictEqual(
-      Schema.decodeOption(accountForms.signUp)({
-        ...credentials,
-        password,
-      }),
-      Option.none()
+});
+
+it.each([
+  ["", false, false],
+  ["short", true, false],
+  ["p".repeat(8), true, true],
+  ["p".repeat(128), true, true],
+  ["p".repeat(129), false, false],
+] satisfies ReadonlyArray<readonly [string, boolean, boolean]>)(
+  "checks password lengths for sign-in and new passwords (case %#)",
+  (password, existing, fresh) => {
+    const account = { email: "ada@example.com", name: "Ada", password };
+    assert.strictEqual(
+      Option.isSome(Schema.decodeOption(accountForms.signIn)(account)),
+      existing
     );
-    assert.deepStrictEqual(
-      Schema.decodeOption(ResetPasswordRequest)({ password }),
-      Option.none()
+    assert.strictEqual(
+      Option.isSome(Schema.decodeOption(accountForms.signUp)(account)),
+      fresh
+    );
+    assert.strictEqual(
+      Option.isSome(Schema.decodeOption(ResetPasswordRequest)({ password })),
+      fresh
     );
   }
-});
+);
 
 it.effect(
   "focuses the first invalid sign-up field and explains every failure in French",

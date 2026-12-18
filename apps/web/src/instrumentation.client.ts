@@ -14,6 +14,8 @@ import {
 } from "@opentelemetry/semantic-conventions";
 import { Config, ConfigProvider, Effect, Option } from "effect";
 
+import { apiBaseUrl } from "#lib/api-base-url";
+
 declare global {
   var __effectBunStarterWebClientOtelStarted: Option.Option<true>;
 }
@@ -39,12 +41,6 @@ export const startBrowserTelemetry = () => {
       Effect.provideService(ConfigProvider.ConfigProvider, configProvider)
     )
   );
-  const apiUrl = Effect.runSync(
-    Config.String("VITE_API_URL").pipe(
-      Config.withDefault("http://localhost:3002"),
-      Effect.provideService(ConfigProvider.ConfigProvider, configProvider)
-    )
-  ).replace(/\/$/, "");
   const deploymentEnvironment = Effect.runSync(
     Config.String("VITE_OTEL_DEPLOYMENT_ENVIRONMENT").pipe(
       Config.withDefault("development"),
@@ -77,7 +73,7 @@ export const startBrowserTelemetry = () => {
   provider.register({ contextManager: new ZoneContextManager() });
 
   const resolvedTraceUrl = new URL(traceUrl, globalThis.location.origin).href;
-  const apiUrlPattern = new RegExp(`^${escapeRegExp(apiUrl)}(?:/|$)`);
+  const apiUrlPattern = new RegExp(`^${escapeRegExp(apiBaseUrl)}(?:/|$)`);
 
   registerInstrumentations({
     tracerProvider: provider,

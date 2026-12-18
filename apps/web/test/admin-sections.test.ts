@@ -43,19 +43,21 @@ it.effect("says on the name field that a store already has the name", () =>
 it.effect.each([
   [
     "no account uses the email",
+    "ada@local",
     404,
     "AccountNotFound",
     "Aucun compte n’utilise cet e-mail.",
   ],
   [
     "the account's email is unconfirmed",
+    "ada@example.com",
     409,
     "AccountNotVerified",
     "Ce compte n’a pas encore confirmé son e-mail. Demandez à la personne d’ouvrir le lien reçu.",
   ],
-] satisfies ReadonlyArray<readonly [string, number, string, string]>)(
+] satisfies ReadonlyArray<readonly [string, string, number, string, string]>)(
   "says on the email field when %s",
-  ([, status, tag, refusal]) =>
+  ([, email, status, tag, refusal]) =>
     Effect.gen(function* () {
       yield* renderPage(createElement(Admins, { locale: "fr" }), {
         "GET /admin/admins": () => Response.json([]),
@@ -65,7 +67,7 @@ it.effect.each([
 
       yield* submitted(
         "E-mail du compte",
-        "ada@example.com",
+        email,
         `La personne doit d’abord avoir un compte à l’e-mail confirmé. ${refusal}`
       );
     })

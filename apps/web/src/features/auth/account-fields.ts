@@ -6,10 +6,13 @@ const email = AccountEmail.check(
   Schema.isPattern(/@.+\..+$/u, { validationCode: "emailInvalid" })
 );
 
-// Better Auth's limits apply only when choosing a new password. Never trim it.
-const password = Schema.String.check(
-  Schema.isMinLength(8, { validationCode: "passwordRequired" }),
+// Better Auth checks the maximum on sign-in too. Only new passwords
+// need the current minimum. Whitespace is part of the password.
+const passwordInput = Schema.String.check(
   Schema.isMaxLength(128, { validationCode: "authPasswordTooLong" })
+);
+const password = passwordInput.check(
+  Schema.isMinLength(8, { validationCode: "passwordRequired" })
 );
 
 export const ForgotPasswordRequest = Schema.Struct({ email });
@@ -20,7 +23,7 @@ export const accountForms = {
     email,
     // Kept while switching modes, never sent on sign-in.
     name: Schema.String,
-    password: Schema.String.check(
+    password: passwordInput.check(
       Schema.isNonEmpty({ validationCode: "currentPasswordRequired" })
     ),
   }),

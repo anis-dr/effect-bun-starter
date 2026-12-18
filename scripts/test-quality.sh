@@ -21,7 +21,7 @@ tsc --ignoreConfig --noEmit --target es2023 --module nodenext --skipLibCheck \
   tools/oxlint/anti-slop/rules/real-database-errors.ts
 
 cp .fallowrc.jsonc "$fixture/"
-mkdir -p "$fixture"/{packages/{auth,database,domain}/src,apps/web/src}
+mkdir -p "$fixture"/{packages/{auth,database,domain}/src,apps/web/src/{app,server,features,lib}}
 echo '{"private":true,"workspaces":["apps/*","packages/*"]}' >"$fixture/package.json"
 echo '{"name":"@effect-bun-starter/web","private":true}' >"$fixture/apps/web/package.json"
 for package in auth database domain; do
@@ -30,15 +30,22 @@ done
 echo 'export const user = "user"' >"$fixture/packages/database/src/index.ts"
 echo 'export const role = "member"' >"$fixture/packages/domain/src/index.ts"
 echo 'export { user } from "../../database/src/index"' >"$fixture/packages/auth/src/index.ts"
-echo 'export { role } from "@effect-bun-starter/domain"' >"$fixture/apps/web/src/client.ts"
+echo 'export { role } from "@effect-bun-starter/domain"' >"$fixture/apps/web/src/app/client.ts"
+echo 'export const language = "en"' >"$fixture/apps/web/src/lib/i18n.ts"
+echo 'export { language } from "../lib/i18n"' >"$fixture/apps/web/src/features/page.ts"
+echo 'export { role } from "@effect-bun-starter/domain"' >"$fixture/apps/web/src/server/session.ts"
+echo 'import "../features/page"; import "../server/session"' >>"$fixture/apps/web/src/app/client.ts"
 check=(fallow architecture --root "$fixture" --fail-on-issues --format json --quiet)
 "${check[@]}" >"$fixture/pass.json"
 echo 'import "../../auth/src/index"' >>"$fixture/packages/database/src/index.ts"
-echo 'import "@effect-bun-starter/database"' >>"$fixture/apps/web/src/client.ts"
+echo 'import "@effect-bun-starter/database"' >>"$fixture/apps/web/src/app/client.ts"
+echo 'import "../features/page"' >>"$fixture/apps/web/src/lib/i18n.ts"
+echo 'import "../server/session"' >>"$fixture/apps/web/src/features/page.ts"
+echo 'import "@effect-bun-starter/auth"' >>"$fixture/apps/web/src/server/session.ts"
 reject "${check[@]}"
 bun -e '
   const report = await Bun.file(process.argv[1]).json()
-  for (const from of ["database", "web"]) {
+  for (const from of ["database", "web", "features", "server", "lib"]) {
     if (!report.boundary_violations.some(v => v.from_zone === from)) throw Error("Missing boundary for " + from)
   }
   if (!report.circular_dependencies.length) throw Error("Missed the database/auth cycle")
